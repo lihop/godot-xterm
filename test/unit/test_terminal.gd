@@ -599,36 +599,36 @@ class TestMouseTracking:
 
 	func test_no_report_when_tracking_disabled() -> void:
 		_click(MOUSE_BUTTON_LEFT, true, subject.get_cell_size() / 2.0)
-		await wait_frames(1)
+		await wait_process_frames(1)
 		assert_eq(_sent_string(), "")
 
 	func test_sgr_press_release_and_wheel() -> void:
 		subject.write("\u001b[?1003h\u001b[?1006h")
-		await wait_frames(1)
+		await wait_process_frames(1)
 		var cell: Vector2 = subject.get_cell_size()
 		_click(MOUSE_BUTTON_LEFT, true, cell / 2.0)
-		await wait_frames(1)
+		await wait_process_frames(1)
 		assert_string_contains(_sent_string(), "\u001b[<0;1;1M")
 		_click(MOUSE_BUTTON_LEFT, false, cell / 2.0)
-		await wait_frames(1)
+		await wait_process_frames(1)
 		assert_string_contains(_sent_string(), "\u001b[<0;1;1m")
 		_click(MOUSE_BUTTON_WHEEL_UP, true, cell * Vector2(2.5, 1.5))
-		await wait_frames(1)
+		await wait_process_frames(1)
 		assert_string_contains(_sent_string(), "\u001b[<64;3;2M")
 
 	func test_shift_bypasses_tracking() -> void:
 		subject.write("\u001b[?1003h\u001b[?1006h")
-		await wait_frames(1)
+		await wait_process_frames(1)
 		_click(MOUSE_BUTTON_LEFT, true, subject.get_cell_size() / 2.0, true)
-		await wait_frames(1)
+		await wait_process_frames(1)
 		assert_eq(_sent_string(), "")
 
 	func test_no_report_after_tracking_disabled() -> void:
 		subject.write("\u001b[?1003h\u001b[?1006h")
 		subject.write("\u001b[?1003l\u001b[?1006l")
-		await wait_frames(1)
+		await wait_process_frames(1)
 		_click(MOUSE_BUTTON_LEFT, true, subject.get_cell_size() / 2.0)
-		await wait_frames(1)
+		await wait_process_frames(1)
 		assert_eq(_sent_string(), "")
 
 
@@ -639,20 +639,20 @@ class TestMouseTracking:
 		ev.shift_pressed = true
 		subject.grab_focus()
 		subject.get_viewport().push_input(ev)
-		await wait_frames(1)
+		await wait_process_frames(1)
 		assert_string_contains(_sent_string(), "\u001b[Z")
 		assert_true(subject.has_focus())
 
 
 	func test_wheel_scrolls_via_arrow_keys_on_alternate_screen() -> void:
 		subject.write("\u001b[?1049h")
-		await wait_frames(1)
+		await wait_process_frames(1)
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_WHEEL_UP
 		ev.pressed = true
 		ev.position = Vector2(10, 10)
 		subject._on_gui_input(ev)
-		await wait_frames(1)
+		await wait_process_frames(1)
 		assert_string_contains(_sent_string(), "\u001b[A")
 
 class TestKeyboardScrolling:
