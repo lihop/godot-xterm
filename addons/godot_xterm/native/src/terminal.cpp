@@ -256,12 +256,21 @@ int Terminal::_draw_cb(struct tsm_screen* con,
                        void* data) {
     Terminal* term = static_cast<Terminal*>(data);
 
+    if (term->neighbor_redraw_mode) {
+        uint32_t key = (uint32_t)posy * term->cols + (uint32_t)posx;
+        if (term->neighbor_redraw_set.find(key) == term->neighbor_redraw_set.end())
+            return OK;
+    }
+
     if (age != 0 && age <= term->framebuffer_age)
         return OK;
 
     if (width < 1) { // No foreground or background to draw.
         return OK;
     }
+
+    if (!term->neighbor_redraw_mode)
+        term->dirty_cell_set.insert((uint32_t)posy * term->cols + (uint32_t)posx);
 
     // Collect attributes.
     int attr_flags = 0;
@@ -293,18 +302,19 @@ int Terminal::_draw_cb(struct tsm_screen* con,
         bgcol.a = 0;
 
     // Update images (accounting for ultra-wide characters).
+    Color attr_color(attr_flags / 255.0f, 0, 0, 0);
     for (int i = 0; i < width && (posx + i) < term->cols; i++) {
-        if (posy < term->rows && (posx + i) < term->cols) {
-            term->back_image->set_pixel(posx + i, posy, bgcol);
-            term->attr_image->set_pixel(posx + i, posy, Color(attr_flags / 255.0f, 0, 0, 0));
-        }
+        term->back_image->set_pixel(posx + i, posy, bgcol);
+        term->attr_image->set_pixel(posx + i, posy, attr_color);
     }
 
     Vector2 cell_position = Vector2(posx * term->cell_size.x, posy * term->cell_size.y);
 
     // Erase any previous character in the cell(s).
-    Rect2 erase_rect = Rect2(cell_position, Vector2(width * term->cell_size.x, term->cell_size.y));
-    term->rs->canvas_item_add_rect(term->char_canvas_item, erase_rect, Color(1, 1, 1, 0));
+    if (!term->neighbor_redraw_mode) {
+        Rect2 erase_rect = Rect2(cell_position, Vector2(width * term->cell_size.x, term->cell_size.y));
+        term->rs->canvas_item_add_rect(term->char_canvas_item, erase_rect, Color(1, 1, 1, 0));
+    }
 
     if (len >= 1) {
         FontType font_type = static_cast<FontType>((attr->bold ? 1 : 0) | (attr->italic ? 2 : 0));
@@ -329,7 +339,7 @@ int Terminal::_draw_cb(struct tsm_screen* con,
         }
 
         // Draw directly to the main canvas item when doing a full redraw, as the fore_canvas_item will be hidden.
-        if (term->framebuffer_age == 0) {
+        if (!term->neighbor_redraw_mode && term->framebuffer_age == 0) {
             if (attr->blink) {
                 // Currently blink characters are always visible on a full redraw.
             }
@@ -712,6 +722,37 @@ void Terminal::draw_screen() {
     framebuffer_age = tsm_screen_draw(screen, Terminal::_draw_cb, this);
     attr_texture->update(attr_image);
     back_texture->update(back_image);
+
+    // Second pass: redraw neighbors of dirty cells to restore glyph bleed pixels
+    // that were cleared by the per-cell erase rects. Skipped on full redraws
+    // (prev_framebuffer_age == 0) since canvas_item_clear already wiped everything cleanly.
+    if (!dirty_cell_set.empty() && prev_framebuffer_age != 0) {
+        neighbor_redraw_set.clear();
+        for (uint32_t key : dirty_cell_set) {
+            int dy = (int)(key / cols), dx = (int)(key % cols);
+            for (int ny = dy - 1; ny <= dy + 1; ny++) {
+                for (int nx = dx - 1; nx <= dx + 1; nx++) {
+                    if (nx == dx && ny == dy) continue;
+                    if (nx < 0 || ny < 0 || (unsigned)nx >= cols || (unsigned)ny >= rows) continue;
+                    uint32_t nkey = (uint32_t)ny * cols + (uint32_t)nx;
+                    if (dirty_cell_set.find(nkey) == dirty_cell_set.end())
+                        neighbor_redraw_set.insert(nkey);
+                }
+            }
+        }
+        dirty_cell_set.clear();
+        if (!neighbor_redraw_set.empty()) {
+            neighbor_redraw_mode = true;
+            tsm_age_t saved_age = framebuffer_age;
+            framebuffer_age = 0;
+            tsm_screen_draw(screen, Terminal::_draw_cb, this);
+            framebuffer_age = saved_age;
+            neighbor_redraw_mode = false;
+            neighbor_redraw_set.clear();
+        }
+    } else {
+        dirty_cell_set.clear();
+    }
 
     // Schedule next frame redraw after direct draw to transition to viewport mode.
     if (prev_framebuffer_age == 0 && framebuffer_age > 0) {

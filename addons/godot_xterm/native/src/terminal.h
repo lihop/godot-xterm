@@ -5,6 +5,7 @@
 
 #include <functional>
 #include <map>
+#include <unordered_set>
 
 #include <godot_cpp/classes/control.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
@@ -111,6 +112,10 @@ private:
     tsm_screen* screen;
     tsm_vte* vte;
     tsm_age_t framebuffer_age;
+
+    std::unordered_set<uint32_t> dirty_cell_set;
+    bool neighbor_redraw_mode = false;
+    std::unordered_set<uint32_t> neighbor_redraw_set;
 
     PackedByteArray response;
     static void _write_cb(struct tsm_vte* vte, const char* u8, size_t len, void* data);
