@@ -3,6 +3,13 @@
 GDExtension terminal emulator for Godot 4.3+ (C++/GDScript, built on libtsm,
 libuv, node-pty).
 
+## Testing
+
+- `just test [unit|integration|visual]` runs the GUT suites. GUT is installed
+  via gd-plug, pinned in `plug.gd` (not vendored); `just install` fetches it.
+- GUT 9.7+ requires a project import pass before headless test runs:
+  `godot --headless --import` once, or tests report missing GUT class_names.
+
 ## Releases
 
 1. CHANGELOG.md entry under `## [vX.Y.Z](compare link) - YYYY-MM-DD`, and
