@@ -74,6 +74,7 @@ void PTY::_bind_methods() {
     ClassDB::add_property("PTY", PropertyInfo(Variant::NODE_PATH, "terminal_path", PropertyHint::PROPERTY_HINT_NODE_PATH_VALID_TYPES, "Terminal"), "set_terminal_path", "get_terminal_path");
 
     ClassDB::bind_method(D_METHOD("get_pts_name"), &PTY::get_pts_name);
+    ClassDB::bind_method(D_METHOD("get_pid"), &PTY::get_pid);
 
     ClassDB::bind_method(D_METHOD("fork", "file", "args", "cwd", "cols", "rows"), &PTY::fork, DEFVAL(""), DEFVAL(PackedStringArray()), DEFVAL("."), DEFVAL(80), DEFVAL(24));
     ClassDB::bind_method(D_METHOD("open", "cols", "rows"), &PTY::open, DEFVAL(80), DEFVAL(24));
@@ -185,6 +186,10 @@ NodePath PTY::get_terminal_path() const {
 
 String PTY::get_pts_name() const {
     return pts_name;
+}
+
+int PTY::get_pid() const {
+    return pid;
 }
 
 Error PTY::fork(const String& file, const PackedStringArray& args, const String& cwd, const int p_cols, const int p_rows) {

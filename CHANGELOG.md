@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/lihop/godot-xterm/compare/v4.0.3...HEAD)
 
+### Added
+
+- [#171][i171] Added `get_pid()` method to PTY that returns the process ID of the forked child process. Thanks to [@MattParkerDev](https://github.com/MattParkerDev) for the suggestion.
+
+[i171]: https://github.com/lihop/godot-xterm/issues/171
+
 ## [v4.0.3](https://github.com/lihop/godot-xterm/compare/v4.0.2...v4.0.3) - 2026-02-19
 
 ### Fixed
