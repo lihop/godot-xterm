@@ -703,3 +703,48 @@ class TestAlternateScreen:
 		subject.write("alt content")
 		subject.write("[?1049l")
 		assert_false(subject.copy_all().contains("alt content"))
+
+
+class TestKeyPressed:
+	extends TerminalTest
+
+	func before_all():
+		await wait_idle_frames(1)
+
+	func press_key(keycode: int, unicode := 0, modifiers := []) -> void:
+		watch_signals(subject)
+		subject.grab_focus()
+		var key_event = InputEventKey.new()
+		key_event.keycode = keycode
+		key_event.unicode = unicode
+		key_event.ctrl_pressed = KEY_CTRL in modifiers
+		key_event.shift_pressed = KEY_SHIFT in modifiers
+		key_event.pressed = true
+		Input.call_deferred("parse_input_event", key_event)
+
+	func test_key_pressed_emitted_on_printable():
+		press_key(KEY_A, "a".unicode_at(0))
+		await wait_for_signal(subject.key_pressed, 1)
+		assert_signal_emitted(subject, "key_pressed")
+
+	func test_key_pressed_carries_string():
+		press_key(KEY_A, "a".unicode_at(0))
+		await wait_for_signal(subject.key_pressed, 1)
+		var params = get_signal_parameters(subject, "key_pressed", 0)
+		assert_eq(params[0], "a")
+
+	func test_key_pressed_carries_event_object():
+		press_key(KEY_A, "a".unicode_at(0))
+		await wait_for_signal(subject.key_pressed, 1)
+		var params = get_signal_parameters(subject, "key_pressed", 0)
+		assert_is(params[1], InputEventKey)
+
+	func test_key_pressed_and_data_sent_emit_together():
+		press_key(KEY_B, "b".unicode_at(0))
+		await wait_for_signal(subject.key_pressed, 1)
+		assert_signal_emitted(subject, "data_sent")
+
+	func test_modifier_key_alone_does_not_emit():
+		press_key(KEY_CTRL)
+		await wait_idle_frames(2)
+		assert_signal_emit_count(subject, "key_pressed", 0)
