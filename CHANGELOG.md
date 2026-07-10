@@ -9,12 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- [#4][i4] Added mouse tracking support (xterm mouse reporting). Applications such as htop can now receive mouse clicks, wheel events, and motion. Hold Shift to bypass tracking and use local selection and scrolling.
 - [#171][i171] Added `get_pid()` method to PTY that returns the process ID of the forked child process. Thanks to [@MattParkerDev](https://github.com/MattParkerDev) for the suggestion.
 
 ### Fixed
 
 - [#147][i147] Fixed EBUSY error when reusing a PTY node for multiple forks. Thanks to [@Laurence-042](https://github.com/Laurence-042) and [@AlexanderTreml](https://github.com/AlexanderTreml) for the fixes.
 
+[i4]: https://github.com/lihop/godot-xterm/issues/4
 [i147]: https://github.com/lihop/godot-xterm/issues/147
 [i171]: https://github.com/lihop/godot-xterm/issues/171
 
