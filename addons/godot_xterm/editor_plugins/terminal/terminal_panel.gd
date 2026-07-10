@@ -231,7 +231,11 @@ func _input(event: InputEvent) -> void:
 
 func _on_TabContainer_gui_input(event):
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
-		terminal_popup_menu.position = event.global_position
+		# Convert canvas coordinates to screen coordinates, as required by
+		# native popup windows.
+		terminal_popup_menu.position = (
+			get_screen_position() - global_position + event.global_position
+		)
 		terminal_popup_menu.popup()
 
 
