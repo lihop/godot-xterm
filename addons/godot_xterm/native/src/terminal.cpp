@@ -836,7 +836,7 @@ void Terminal::_handle_key_input(Ref<InputEventKey> event) {
     // Return to the bottom of the scrollback buffer if we scrolled up. Ignore
     // modifier keys pressed in isolation or if Ctrl+Shift modifier keys are
     // pressed.
-    std::set<Key> mod_keys = { KEY_ALT, KEY_SHIFT, KEY_CTRL, KEY_META };
+    static const std::set<Key> mod_keys = { KEY_ALT, KEY_SHIFT, KEY_CTRL, KEY_META };
     if (mod_keys.find(keycode) == mod_keys.end() &&
         !(event->is_ctrl_pressed() && event->is_shift_pressed())) {
         tsm_screen_sb_reset(screen);
@@ -844,7 +844,7 @@ void Terminal::_handle_key_input(Ref<InputEventKey> event) {
     }
 
     // Prevent focus changing to other inputs when pressing Tab or Arrow keys.
-    std::set<Key> tab_arrow_keys = { KEY_LEFT, KEY_UP, KEY_RIGHT, KEY_DOWN, KEY_TAB };
+    static const std::set<Key> tab_arrow_keys = { KEY_LEFT, KEY_UP, KEY_RIGHT, KEY_DOWN, KEY_TAB };
     if (tab_arrow_keys.find(keycode) != tab_arrow_keys.end())
         accept_event();
 }
