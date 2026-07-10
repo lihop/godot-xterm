@@ -13,6 +13,7 @@
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
 #include <godot_cpp/classes/input_event_mouse_motion.hpp>
 #include <godot_cpp/classes/object.hpp>
+#include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
@@ -80,6 +81,12 @@ void Terminal::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_copy_on_selection"), &Terminal::get_copy_on_selection);
     ClassDB::add_property("Terminal", PropertyInfo(Variant::BOOL, "copy_on_selection"), "set_copy_on_selection", "get_copy_on_selection");
 
+    // Links.
+    ADD_SIGNAL(MethodInfo("link_activated", PropertyInfo(Variant::STRING, "url")));
+    ClassDB::bind_method(D_METHOD("set_open_links_on_click", "enabled"), &Terminal::set_open_links_on_click);
+    ClassDB::bind_method(D_METHOD("get_open_links_on_click"), &Terminal::get_open_links_on_click);
+    ClassDB::add_property("Terminal", PropertyInfo(Variant::BOOL, "open_links_on_click"), "set_open_links_on_click", "get_open_links_on_click");
+
     // Other methods.
     ClassDB::bind_method(D_METHOD("clear"), &Terminal::clear);
     ClassDB::bind_method(D_METHOD("write", "data"), &Terminal::write);
@@ -105,6 +112,7 @@ Terminal::Terminal() {
     add_child(bell_timer, false, INTERNAL_MODE_FRONT);
 
     copy_on_selection = false;
+    open_links_on_click = true;
 
     inverse_mode = InverseMode::INVERSE_MODE_INVERT;
     set_process(true);
@@ -181,6 +189,7 @@ String Terminal::write(const Variant data) {
 }
 
 void Terminal::_gui_input(const Ref<InputEvent>& event) {
+    _handle_link(event);
     _handle_key_input(event);
 
     // While the application tracks the mouse, it receives mouse events
@@ -897,6 +906,122 @@ void Terminal::set_copy_on_selection(const bool p_enabled) {
 
 bool Terminal::get_copy_on_selection() const {
     return copy_on_selection;
+}
+
+void Terminal::set_open_links_on_click(const bool p_enabled) {
+    open_links_on_click = p_enabled;
+}
+
+bool Terminal::get_open_links_on_click() const {
+    return open_links_on_click;
+}
+
+struct RowCollector {
+    int target_row;
+    std::string text;
+};
+
+static int _collect_row_cb(struct tsm_screen* con, uint64_t id, const uint32_t* ch, size_t len,
+                            unsigned int width, unsigned int posx, unsigned int posy,
+                            const struct tsm_screen_attr* attr, tsm_age_t age, void* data) {
+    auto* c = static_cast<RowCollector*>(data);
+    if ((int)posy != c->target_row) return 0;
+    uint32_t cp = (len > 0) ? ch[0] : 0;
+    if (cp == 0) {
+        c->text += ' ';
+    } else if (cp < 0x80) {
+        c->text += (char)cp;
+    } else if (cp < 0x800) {
+        c->text += (char)(0xC0 | (cp >> 6));
+        c->text += (char)(0x80 | (cp & 0x3F));
+    } else if (cp < 0x10000) {
+        c->text += (char)(0xE0 | (cp >> 12));
+        c->text += (char)(0x80 | ((cp >> 6) & 0x3F));
+        c->text += (char)(0x80 | (cp & 0x3F));
+    } else {
+        c->text += (char)(0xF0 | (cp >> 18));
+        c->text += (char)(0x80 | ((cp >> 12) & 0x3F));
+        c->text += (char)(0x80 | ((cp >> 6) & 0x3F));
+        c->text += (char)(0x80 | (cp & 0x3F));
+    }
+    return 0;
+}
+
+String Terminal::_get_row_text(int row) const {
+    RowCollector c;
+    c.target_row = row;
+    tsm_screen_draw(screen, _collect_row_cb, &c);
+    return String::utf8(c.text.c_str());
+}
+
+static const std::regex URL_PATTERN(
+    R"((https?://|www\.)[^\s<>"'\{\}\|\\^`\[\]]{1,2048})",
+    std::regex::ECMAScript | std::regex::optimize
+);
+
+String Terminal::_get_link_at_cell(int col, int row) const {
+    String row_text = _get_row_text(row);
+    std::string utf8_row = row_text.utf8().get_data();
+
+    // Map byte offset to column index (each cell is one logical column)
+    // For ASCII content col == byte offset; for multibyte we need to track.
+    // Collect per-cell byte lengths so we can map col → byte range.
+    std::vector<int> col_byte_start;
+    col_byte_start.reserve(cols + 1);
+    for (int i = 0, byte_off = 0; i < (int)cols && byte_off < (int)utf8_row.size(); i++) {
+        col_byte_start.push_back(byte_off);
+        unsigned char c0 = (unsigned char)utf8_row[byte_off];
+        if (c0 < 0x80) byte_off += 1;
+        else if (c0 < 0xE0) byte_off += 2;
+        else if (c0 < 0xF0) byte_off += 3;
+        else byte_off += 4;
+    }
+    col_byte_start.push_back((int)utf8_row.size());
+
+    int col_byte = (col < (int)col_byte_start.size()) ? col_byte_start[col] : (int)utf8_row.size();
+
+    std::sregex_iterator it(utf8_row.begin(), utf8_row.end(), URL_PATTERN);
+    std::sregex_iterator end;
+    for (; it != end; ++it) {
+        int match_start = (int)it->position();
+        int match_end = match_start + (int)it->length();
+        if (col_byte >= match_start && col_byte < match_end) {
+            // Trim trailing punctuation that's likely not part of the URL
+            std::string url = it->str();
+            while (!url.empty() && std::string(".,;:!?)\"'").find(url.back()) != std::string::npos)
+                url.pop_back();
+            return String::utf8(url.c_str());
+        }
+    }
+    return String();
+}
+
+void Terminal::_handle_link(const Ref<InputEvent>& event) {
+    Ref<InputEventMouseButton> mb = event;
+    if (mb.is_valid() && mb->is_pressed() && mb->get_button_index() == MOUSE_BUTTON_LEFT && mb->is_ctrl_pressed()) {
+        Vector2i cell = mb->get_position() / cell_size;
+        String url = _get_link_at_cell(cell.x, cell.y);
+        if (!url.is_empty()) {
+            emit_signal("link_activated", url);
+            if (open_links_on_click)
+                OS::get_singleton()->shell_open(url);
+            accept_event();
+        }
+        return;
+    }
+
+    Ref<InputEventMouseMotion> mm = event;
+    if (mm.is_valid()) {
+        Vector2i cell = mm->get_position() / cell_size;
+        String url = _get_link_at_cell(cell.x, cell.y);
+        if (url != hovered_url) {
+            hovered_url = url;
+            if (url.is_empty())
+                set_default_cursor_shape(CURSOR_ARROW);
+            else
+                set_default_cursor_shape(CURSOR_POINTING_HAND);
+        }
+    }
 }
 
 void Terminal::set_inverse_mode(const int mode) {
