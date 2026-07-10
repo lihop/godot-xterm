@@ -818,6 +818,36 @@ void Terminal::_handle_key_input(Ref<InputEventKey> event) {
     if (event->is_shift_pressed())
         mods |= TSM_SHIFT_MASK;
 
+    // Scroll the scrollback buffer with Ctrl+Shift+{Up,Down,PageUp,PageDown},
+    // following common terminal emulator conventions.
+    if (event->is_ctrl_pressed() && event->is_shift_pressed()) {
+        void (*scroll_func)(tsm_screen*, unsigned int) = nullptr;
+
+        switch (keycode) {
+            case KEY_UP:
+                scroll_func = &tsm_screen_sb_up;
+                break;
+            case KEY_DOWN:
+                scroll_func = &tsm_screen_sb_down;
+                break;
+            case KEY_PAGEUP:
+                scroll_func = &tsm_screen_sb_page_up;
+                break;
+            case KEY_PAGEDOWN:
+                scroll_func = &tsm_screen_sb_page_down;
+                break;
+            default:
+                break;
+        };
+
+        if (scroll_func != nullptr) {
+            (*scroll_func)(screen, 1);
+            queue_redraw();
+            accept_event();
+            return;
+        }
+    }
+
     std::pair<Key, char32_t> key = { keycode, unicode };
     uint32_t keysym = (KEY_MAP.count(key) > 0) ? KEY_MAP.at(key) : XKB_KEY_NoSymbol;
 

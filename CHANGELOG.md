@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/lihop/godot-xterm/compare/v4.0.3...HEAD)
 
+### Added
+
+- [#140][i140] Added keyboard scrolling of the scrollback buffer: Ctrl+Shift+Up/Down scrolls by line and Ctrl+Shift+PageUp/PageDown scrolls by page. Thanks to [@AlexanderTreml](https://github.com/AlexanderTreml) for the suggestion.
+
+[i140]: https://github.com/lihop/godot-xterm/issues/140
+
 ## [v4.0.3](https://github.com/lihop/godot-xterm/compare/v4.0.2...v4.0.3) - 2026-02-19
 
 ### Fixed
