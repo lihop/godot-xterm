@@ -19,10 +19,7 @@ func _set_terminal_colors(color_map: Dictionary) -> void:
 
 
 func _apply_font_size(font_size: int) -> void:
-	add_theme_font_size_override("normal_font_size", font_size)
-	add_theme_font_size_override("bold_font_size", font_size)
-	add_theme_font_size_override("italics_font_size", font_size)
-	add_theme_font_size_override("bold_italics_font_size", font_size)
+	add_theme_font_size_override("font_size", font_size)
 
 
 func _set_terminal_font() -> void:
