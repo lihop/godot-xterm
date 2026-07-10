@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/lihop/godot-xterm/compare/v4.0.3...HEAD)
 
+### Fixed
+
+- [#147][i147] Fixed EBUSY error when reusing a PTY node for multiple forks. Thanks to [@Laurence-042](https://github.com/Laurence-042) and [@AlexanderTreml](https://github.com/AlexanderTreml) for the fixes.
+
+[i147]: https://github.com/lihop/godot-xterm/issues/147
+
 ## [v4.0.3](https://github.com/lihop/godot-xterm/compare/v4.0.2...v4.0.3) - 2026-02-19
 
 ### Fixed

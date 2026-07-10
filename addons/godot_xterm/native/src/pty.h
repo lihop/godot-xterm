@@ -76,6 +76,10 @@ protected:
 
 private:
     int pid = -1;
+    // True while uv handles from a fork are open and must be torn down
+    // before the next fork. Distinct from status: the process exiting
+    // (STATUS_CLOSED) does not release the handles.
+    bool handles_need_cleanup = false;
     int fd = -1;
 #ifdef _WIN32
     int fd_out = -1;
@@ -98,9 +102,11 @@ private:
     PackedStringArray _parse_env(const Dictionary& env) const;
     void _on_exit(int exit_code, int exit_signal);
     void _close();
+    void _init_uv_handles();
 
     Ref<Thread> thread;
     Ref<Mutex> buffer_write_mutex;
+    Ref<Mutex> close_mutex;
     Ref<Semaphore> buffer_cleared;
     PackedByteArray buffer;
     SafeFlag stop_thread;
