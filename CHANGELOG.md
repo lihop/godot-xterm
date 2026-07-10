@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed terminal rendering as blurry or undersized on HiDPI/4K displays by rendering the glyph viewport at physical pixel resolution.
+- Fixed box-drawing and line-drawing characters causing rendering artifacts in neighbouring cells.
 - Fixed Shift+Tab moving editor focus out of the terminal instead of being sent to the shell.
 - [#147][i147] Fixed EBUSY error when reusing a PTY node for multiple forks. Thanks to [@Laurence-042](https://github.com/Laurence-042) and [@AlexanderTreml](https://github.com/AlexanderTreml) for the fixes.
 
