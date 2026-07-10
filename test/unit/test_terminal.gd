@@ -553,3 +553,62 @@ class TestModifierKeys:
 			PackedByteArray([0x1D]),
 			"Ctrl+AltGr+9 should send Ctrl+] (GS) control character"
 		)
+
+class TestLinks:
+	extends TerminalTest
+
+	func before_all():
+		await wait_idle_frames(1)
+
+	func ctrl_click_at(position: Vector2) -> void:
+		watch_signals(subject)
+		var mb = InputEventMouseButton.new()
+		mb.button_index = MOUSE_BUTTON_LEFT
+		mb.pressed = true
+		mb.ctrl_pressed = true
+		mb.position = position
+		subject._on_gui_input(mb)
+
+	func hover_at(position: Vector2) -> void:
+		var mm = InputEventMouseMotion.new()
+		mm.position = position
+		subject._on_gui_input(mm)
+
+	func url_position() -> Vector2:
+		# "Visit https://example.com for info" - URL starts at column 6.
+		var cell = subject.get_cell_size()
+		return Vector2(cell.x * 6 + 1, cell.y * 0 + 1)
+
+	func test_has_signal_link_activated():
+		assert_has_signal(subject, "link_activated")
+
+	func test_has_property_open_links_on_click():
+		assert_has_property_with_default_value("open_links_on_click", true)
+
+	func test_link_activated_emitted_on_ctrl_click():
+		subject.write("Visit https://example.com for info")
+		ctrl_click_at(url_position())
+		assert_signal_emitted(subject, "link_activated")
+
+	func test_link_activated_carries_url():
+		subject.write("Visit https://example.com for info")
+		ctrl_click_at(url_position())
+		var params = get_signal_parameters(subject, "link_activated", 0)
+		assert_not_null(params)
+		assert_eq(params[0], "https://example.com")
+
+	func test_no_link_signal_when_ctrl_click_on_plain_text():
+		subject.write("Hello World")
+		ctrl_click_at(Vector2(2, 2))
+		assert_signal_emit_count(subject, "link_activated", 0)
+
+	func test_cursor_changes_to_pointing_hand_on_url_hover():
+		subject.write("Visit https://example.com for info")
+		hover_at(url_position())
+		assert_eq(subject.get_default_cursor_shape(), Control.CURSOR_POINTING_HAND)
+
+	func test_cursor_resets_when_leaving_url():
+		subject.write("Visit https://example.com for info")
+		hover_at(url_position())
+		hover_at(Vector2(1, 1))
+		assert_eq(subject.get_default_cursor_shape(), Control.CURSOR_ARROW)
