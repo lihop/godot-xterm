@@ -44,6 +44,9 @@ class TestInterface:
 	func test_has_method_get_pts_name():
 		assert_has_method_with_return_type("get_pts_name", TYPE_STRING)
 
+	func test_has_method_get_pid():
+		assert_has_method_with_return_type("get_pid", TYPE_INT)
+
 	func test_has_method_resize():
 		assert_has_method_with_return_type("resize", TYPE_NIL)
 

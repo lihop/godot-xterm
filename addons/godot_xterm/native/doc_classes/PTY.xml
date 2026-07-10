@@ -39,6 +39,19 @@
 				[/codeblocks]
 			</description>
 		</method>
+		<method name="get_pid" qualifiers="const">
+			<return type="int" />
+			<description>
+				Returns the process ID of the child process created by [method fork]. Returns [code]-1[/code] if no child process has been forked.
+				[codeblocks]
+				[gdscript]
+				var err = pty.fork("bash")
+				if err == OK:
+				    print("Child PID: ", pty.get_pid())
+				[/gdscript]
+				[/codeblocks]
+			</description>
+		</method>
 		<method name="get_pts_name" qualifiers="const">
 			<return type="String" />
 			<description>
