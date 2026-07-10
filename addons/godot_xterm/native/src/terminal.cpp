@@ -118,6 +118,7 @@ Terminal::Terminal() {
         ERR_PRINT("Failed to create tsm vte.");
     }
     tsm_vte_set_bell_cb(vte, &Terminal::_bell_cb, this);
+    tsm_vte_set_mouse_cb(vte, &Terminal::_mouse_cb, this);
     tsm_vte_set_backspace_sends_delete(vte, true);
 
     initialize_input();
@@ -181,6 +182,18 @@ String Terminal::write(const Variant data) {
 
 void Terminal::_gui_input(const Ref<InputEvent>& event) {
     _handle_key_input(event);
+
+    // While the application tracks the mouse, it receives mouse events
+    // instead of the terminal. Shift bypasses tracking so local selection
+    // and scrolling remain available.
+    if (mouse_track_mode != TSM_MOUSE_TRACK_DISABLE) {
+        Ref<InputEventMouse> mouse_event = event;
+        if (mouse_event.is_valid() && !mouse_event->is_shift_pressed()) {
+            _handle_mouse_tracking(mouse_event);
+            return;
+        }
+    }
+
     _handle_selection(event);
     _handle_mouse_wheel(event);
 }
@@ -343,6 +356,66 @@ int Terminal::_draw_cb(struct tsm_screen* con,
     }
 
     return OK;
+}
+
+void Terminal::_mouse_cb(struct tsm_vte* vte, enum tsm_mouse_track_mode track_mode, bool track_pixels, void* data) {
+    Terminal* term = static_cast<Terminal*>(data);
+    term->mouse_track_mode = track_mode;
+    term->mouse_track_pixels = track_pixels;
+}
+
+bool Terminal::_handle_mouse_tracking(Ref<InputEventMouse> event) {
+    if (!event.is_valid() || cell_size.x <= 0 || cell_size.y <= 0)
+        return false;
+
+    Vector2 pos = event->get_position();
+    unsigned int cell_x = std::max(0, (int)(pos.x / cell_size.x));
+    unsigned int cell_y = std::max(0, (int)(pos.y / cell_size.y));
+    unsigned int pixel_x = std::max(0, (int)pos.x);
+    unsigned int pixel_y = std::max(0, (int)pos.y);
+
+    unsigned char modifiers = 0;
+    if (event->is_ctrl_pressed())
+        modifiers |= TSM_MOUSE_MODIFIER_CTRL;
+    if (event->is_alt_pressed() || event->is_meta_pressed())
+        modifiers |= TSM_MOUSE_MODIFIER_META;
+
+    Ref<InputEventMouseButton> mb = event;
+    if (mb.is_valid()) {
+        unsigned int button;
+        switch (mb->get_button_index()) {
+            case MOUSE_BUTTON_LEFT:
+                button = TSM_MOUSE_BUTTON_LEFT;
+                break;
+            case MOUSE_BUTTON_MIDDLE:
+                button = TSM_MOUSE_BUTTON_MIDDLE;
+                break;
+            case MOUSE_BUTTON_RIGHT:
+                button = TSM_MOUSE_BUTTON_RIGHT;
+                break;
+            case MOUSE_BUTTON_WHEEL_UP:
+            case MOUSE_BUTTON_WHEEL_DOWN: {
+                // Wheel events are only reported on press; there is no wheel
+                // release in the mouse tracking protocol.
+                if (!mb->is_pressed())
+                    return true;
+                button = mb->get_button_index() == MOUSE_BUTTON_WHEEL_UP
+                        ? TSM_MOUSE_BUTTON_WHEEL_UP
+                        : TSM_MOUSE_BUTTON_WHEEL_DOWN;
+                return tsm_vte_handle_mouse(vte, cell_x, cell_y, pixel_x, pixel_y, button, TSM_MOUSE_EVENT_PRESSED, modifiers);
+            }
+            default:
+                return false;
+        }
+        unsigned int mouse_event = mb->is_pressed() ? TSM_MOUSE_EVENT_PRESSED : TSM_MOUSE_EVENT_RELEASED;
+        return tsm_vte_handle_mouse(vte, cell_x, cell_y, pixel_x, pixel_y, button, mouse_event, modifiers);
+    }
+
+    Ref<InputEventMouseMotion> mm = event;
+    if (mm.is_valid())
+        return tsm_vte_handle_mouse(vte, cell_x, cell_y, pixel_x, pixel_y, TSM_MOUSE_BUTTON_LEFT, TSM_MOUSE_EVENT_MOVED, modifiers);
+
+    return false;
 }
 
 void Terminal::_bell_cb(struct tsm_vte* vte, void* data) {

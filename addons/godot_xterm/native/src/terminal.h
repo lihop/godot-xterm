@@ -180,6 +180,13 @@ private:
 
     void _handle_mouse_wheel(Ref<InputEventMouseButton> event);
 
+    // Mouse tracking (xterm mouse reporting, requested by the application
+    // via DECSET; encoding handled by libtsm).
+    tsm_mouse_track_mode mouse_track_mode = TSM_MOUSE_TRACK_DISABLE;
+    bool mouse_track_pixels = false;
+    static void _mouse_cb(struct tsm_vte* vte, enum tsm_mouse_track_mode track_mode, bool track_pixels, void* data);
+    bool _handle_mouse_tracking(Ref<InputEventMouse> event);
+
     bool selecting = false;
     Vector2i selection_last_point;
     void _handle_selection(Ref<InputEventMouse> event);
