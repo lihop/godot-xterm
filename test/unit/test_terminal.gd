@@ -949,12 +949,14 @@ class TestLinks:
 
 	func ctrl_click_at(position: Vector2) -> void:
 		watch_signals(subject)
+		subject.open_links_on_click = false
 		var mb = InputEventMouseButton.new()
 		mb.button_index = MOUSE_BUTTON_LEFT
 		mb.pressed = true
 		mb.ctrl_pressed = true
 		mb.position = position
 		subject._on_gui_input(mb)
+		subject.open_links_on_click = true
 
 	func hover_at(position: Vector2) -> void:
 		var mm = InputEventMouseMotion.new()
