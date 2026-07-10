@@ -289,11 +289,10 @@ int Terminal::_draw_cb(struct tsm_screen* con,
         bgcol.a = 0;
 
     // Update images (accounting for ultra-wide characters).
+    Color attr_color(attr_flags / 255.0f, 0, 0, 0);
     for (int i = 0; i < width && (posx + i) < term->cols; i++) {
-        if (posy < term->rows && (posx + i) < term->cols) {
-            term->back_image->set_pixel(posx + i, posy, bgcol);
-            term->attr_image->set_pixel(posx + i, posy, Color(attr_flags / 255.0f, 0, 0, 0));
-        }
+        term->back_image->set_pixel(posx + i, posy, bgcol);
+        term->attr_image->set_pixel(posx + i, posy, attr_color);
     }
 
     Vector2 cell_position = Vector2(posx * term->cell_size.x, posy * term->cell_size.y);
