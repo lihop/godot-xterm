@@ -1,4 +1,4 @@
-#if !defined(_PTY_DISABLED)
+#if !defined(_PTY_EXCLUDED)
 
 #include "pty.h"
 
@@ -234,9 +234,11 @@ Error PTY::fork(const String& file, const PackedStringArray& args, const String&
 }
 
 void PTY::kill(const int signal) {
+#if !defined(_PTY_DISABLED)
     if (pid > 0) {
         uv_kill(pid, signal);
     }
+#endif
 }
 
 Error PTY::open(const int cols, const int rows) {
@@ -406,6 +408,10 @@ String PTY::_get_fork_file(const String& file) const {
 Dictionary PTY::_get_fork_env() const {
     if (!use_os_env)
         return env;
+
+#if defined(_PTY_DISABLED)
+    return env;
+#endif
 
     // TODO This might need windows specific adjustment
     Dictionary os_env;
