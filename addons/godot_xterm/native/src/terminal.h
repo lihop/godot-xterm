@@ -5,6 +5,8 @@
 
 #include <functional>
 #include <map>
+#include <regex>
+#include <string>
 
 #include <godot_cpp/classes/control.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
@@ -80,6 +82,9 @@ public:
     String copy_selection();
     void set_copy_on_selection(const bool p_enable);
     bool get_copy_on_selection() const;
+
+    void set_open_links_on_click(const bool p_enable);
+    bool get_open_links_on_click() const;
 
     void set_inverse_mode(const int mode);
     int get_inverse_mode() const;
@@ -179,6 +184,12 @@ private:
     void _handle_key_input(Ref<InputEventKey> event);
 
     void _handle_mouse_wheel(Ref<InputEventMouseButton> event);
+
+    bool open_links_on_click;
+    String hovered_url;
+    String _get_row_text(int row) const;
+    String _get_link_at_cell(int col, int row) const;
+    void _handle_link(const Ref<InputEvent>& event);
 
     bool selecting = false;
     Vector2i selection_last_point;
