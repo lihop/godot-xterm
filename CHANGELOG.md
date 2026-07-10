@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added alternate scroll mode: on the alternate screen (fullscreen applications such as pagers and editors), the mouse wheel sends arrow keys, so scrolling works where there is no scrollback buffer.
 - [#4][i4] Added mouse tracking support (xterm mouse reporting). Applications such as htop can now receive mouse clicks, wheel events, and motion. Hold Shift to bypass tracking and use local selection and scrolling.
 
 [i4]: https://github.com/lihop/godot-xterm/issues/4
