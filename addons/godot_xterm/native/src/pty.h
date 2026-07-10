@@ -76,6 +76,10 @@ protected:
 
 private:
     int pid = -1;
+    // True while uv handles from a fork are open and must be torn down
+    // before the next fork. Distinct from status: the process exiting
+    // (STATUS_CLOSED) does not release the handles.
+    bool handles_need_cleanup = false;
     int fd = -1;
 #ifdef _WIN32
     int fd_out = -1;
