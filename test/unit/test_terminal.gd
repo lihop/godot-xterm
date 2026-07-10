@@ -589,9 +589,8 @@ class TestMouseTracking:
 		ev.button_index = button
 		ev.pressed = pressed
 		ev.shift_pressed = shift
-		ev.position = subject.get_global_position() + pos
-		ev.global_position = ev.position
-		subject.get_viewport().push_input(ev)
+		ev.position = pos
+		subject._on_gui_input(ev)
 
 	func _sent_string() -> String:
 		var result := sent.get_string_from_ascii()
@@ -651,9 +650,8 @@ class TestMouseTracking:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_WHEEL_UP
 		ev.pressed = true
-		ev.position = subject.get_global_position() + Vector2(10, 10)
-		ev.global_position = ev.position
-		subject.get_viewport().push_input(ev)
+		ev.position = Vector2(10, 10)
+		subject._on_gui_input(ev)
 		await wait_frames(1)
 		assert_string_contains(_sent_string(), "\u001b[A")
 
