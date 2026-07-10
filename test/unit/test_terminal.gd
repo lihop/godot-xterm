@@ -637,3 +637,78 @@ class TestMouseTracking:
 		subject.get_viewport().push_input(ev)
 		await wait_frames(1)
 		assert_string_contains(_sent_string(), "\u001b[A")
+
+class TestKeyboardScrolling:
+	# Tests for scrolling the scrollback buffer with the keyboard.
+	# See: https://github.com/lihop/godot-xterm/issues/140
+	extends TerminalTest
+
+	func before_each():
+		super.before_each()
+		subject.grab_focus()
+		await wait_idle_frames(1)
+
+	func write_numbered_lines(count: int) -> void:
+		for i in range(count):
+			subject.write("line %d\r\n" % i)
+
+	func press_key(keycode: int, modifiers := []) -> void:
+		var key_event = InputEventKey.new()
+		key_event.keycode = keycode
+		key_event.ctrl_pressed = KEY_CTRL in modifiers
+		key_event.shift_pressed = KEY_SHIFT in modifiers
+		key_event.pressed = true
+		subject.get_viewport().push_input(key_event)
+
+	# Returns the number of the "line %d" line at the top of the visible screen.
+	func first_visible_line_number() -> int:
+		subject.select(0, 0, 0, subject.get_cols())
+		var row = subject.copy_selection().strip_edges()
+		return row.trim_prefix("line ").to_int()
+
+	func test_ctrl_shift_up_scrolls_back_one_line():
+		write_numbered_lines(subject.get_rows() + 10)
+		var before = first_visible_line_number()
+		press_key(KEY_UP, [KEY_CTRL, KEY_SHIFT])
+		assert_eq(first_visible_line_number(), before - 1)
+
+	func test_ctrl_shift_down_scrolls_forward_one_line():
+		write_numbered_lines(subject.get_rows() + 10)
+		var before = first_visible_line_number()
+		press_key(KEY_UP, [KEY_CTRL, KEY_SHIFT])
+		press_key(KEY_UP, [KEY_CTRL, KEY_SHIFT])
+		press_key(KEY_DOWN, [KEY_CTRL, KEY_SHIFT])
+		assert_eq(first_visible_line_number(), before - 1)
+
+	func test_ctrl_shift_pageup_scrolls_back_one_page():
+		var rows = subject.get_rows()
+		write_numbered_lines(rows * 3)
+		var before = first_visible_line_number()
+		press_key(KEY_PAGEUP, [KEY_CTRL, KEY_SHIFT])
+		assert_eq(first_visible_line_number(), before - rows)
+
+	func test_ctrl_shift_pagedown_scrolls_forward_one_page():
+		var rows = subject.get_rows()
+		write_numbered_lines(rows * 3)
+		var before = first_visible_line_number()
+		press_key(KEY_PAGEUP, [KEY_CTRL, KEY_SHIFT])
+		press_key(KEY_PAGEUP, [KEY_CTRL, KEY_SHIFT])
+		press_key(KEY_PAGEDOWN, [KEY_CTRL, KEY_SHIFT])
+		assert_eq(first_visible_line_number(), before - rows)
+
+	func test_scroll_keys_are_not_sent_to_the_program():
+		write_numbered_lines(subject.get_rows() + 10)
+		press_key(KEY_UP, [KEY_CTRL, KEY_SHIFT])
+		press_key(KEY_DOWN, [KEY_CTRL, KEY_SHIFT])
+		press_key(KEY_PAGEUP, [KEY_CTRL, KEY_SHIFT])
+		press_key(KEY_PAGEDOWN, [KEY_CTRL, KEY_SHIFT])
+		await wait_idle_frames(2)
+		assert_signal_emit_count(subject, "data_sent", 0)
+
+	func test_other_keys_reset_scroll_position():
+		write_numbered_lines(subject.get_rows() + 10)
+		var bottom = first_visible_line_number()
+		press_key(KEY_UP, [KEY_CTRL, KEY_SHIFT])
+		assert_eq(first_visible_line_number(), bottom - 1)
+		press_key(KEY_A)
+		assert_eq(first_visible_line_number(), bottom)
