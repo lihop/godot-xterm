@@ -900,6 +900,8 @@ class TestAlternateScreen:
 
 
 class TestKeyPressed:
+	extends TerminalTest
+
 	func press_key(keycode: int, unicode := 0, modifiers := []) -> void:
 		watch_signals(subject)
 		subject.grab_focus()
@@ -945,6 +947,7 @@ class TestLinks:
 	func before_all():
 		await wait_idle_frames(1)
 
+	func ctrl_click_at(position: Vector2) -> void:
 		watch_signals(subject)
 		var mb = InputEventMouseButton.new()
 		mb.button_index = MOUSE_BUTTON_LEFT
