@@ -62,6 +62,8 @@ public:
 
     String get_pts_name() const;
 
+    int get_pid() const;
+
     Error fork(const String& file = "", const PackedStringArray& args = PackedStringArray(), const String& cwd = ".", const int cols = 80, const int rows = 24);
     void kill(const int signum = IPCSignal::IPCSIGNAL_SIGHUP);
     Error open(const int cols = 80, const int rows = 24);
