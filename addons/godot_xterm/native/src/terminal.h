@@ -5,6 +5,8 @@
 
 #include <functional>
 #include <map>
+#include <regex>
+#include <string>
 #include <unordered_set>
 
 #include <godot_cpp/classes/control.hpp>
@@ -81,6 +83,9 @@ public:
     String copy_selection();
     void set_copy_on_selection(const bool p_enable);
     bool get_copy_on_selection() const;
+
+    void set_open_links_on_click(const bool p_enable);
+    bool get_open_links_on_click() const;
 
     void set_inverse_mode(const int mode);
     int get_inverse_mode() const;
@@ -191,6 +196,12 @@ private:
     bool mouse_track_pixels = false;
     static void _mouse_cb(struct tsm_vte* vte, enum tsm_mouse_track_mode track_mode, bool track_pixels, void* data);
     bool _handle_mouse_tracking(Ref<InputEventMouse> event);
+
+    bool open_links_on_click;
+    String hovered_url;
+    String _get_row_text(int row) const;
+    String _get_link_at_cell(int col, int row) const;
+    void _handle_link(const Ref<InputEvent>& event);
 
     bool selecting = false;
     Vector2i selection_last_point;
