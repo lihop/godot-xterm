@@ -293,13 +293,17 @@ class TestPTYSize:
 		assert_eq(stty_size, Vector2i(2236, 1998))
 
 
-# FIXME: Currently tests fail when threads are disabled.
-class XTestPTYSizeNoThreads:
+class TestPTYSizeNoThreads:
 	extends TestPTYSize
 
 	func before_each():
-		super.before_each()
+		# Must set use_threads=false before fork(), not after.
+		subject = described_class.new()
+		watch_signals(subject)
+		add_child_autofree(subject)
 		subject.use_threads = false
+		subject.call_deferred("fork", OS.get_environment("SHELL"))
+		await wait_for_signal(subject.data_received, 1)
 
 
 class LinuxHelper:
