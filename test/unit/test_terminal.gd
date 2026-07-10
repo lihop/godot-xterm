@@ -612,3 +612,15 @@ class TestMouseTracking:
 		_click(MOUSE_BUTTON_LEFT, true, subject.get_cell_size() / 2.0)
 		await wait_frames(1)
 		assert_eq(_sent_string(), "")
+
+
+	func test_shift_tab_sends_backtab_and_keeps_focus() -> void:
+		var ev := InputEventKey.new()
+		ev.keycode = KEY_BACKTAB
+		ev.pressed = true
+		ev.shift_pressed = true
+		subject.grab_focus()
+		subject.get_viewport().push_input(ev)
+		await wait_frames(1)
+		assert_string_contains(_sent_string(), "\u001b[Z")
+		assert_true(subject.has_focus())

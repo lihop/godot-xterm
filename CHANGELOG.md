@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased](https://github.com/lihop/godot-xterm/compare/v4.0.3...HEAD)
 
+### Fixed
+
+- Fixed Shift+Tab moving editor focus out of the terminal instead of being sent to the shell.
+
 ### Added
 
 - [#4][i4] Added mouse tracking support (xterm mouse reporting). Applications such as htop can now receive mouse clicks, wheel events, and motion. Hold Shift to bypass tracking and use local selection and scrolling.
