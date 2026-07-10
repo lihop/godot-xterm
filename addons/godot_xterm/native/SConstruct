@@ -9,6 +9,11 @@ import shutil
 env = SConscript("thirdparty/godot-cpp/SConstruct")
 env['ENV'] = os.environ
 
+opts = Variables([], ARGUMENTS)
+opts.Add(BoolVariable('no_pty', 'Disable PTY', False))
+opts.Update(env)
+Help(opts.GenerateHelpText(env))
+
 VariantDir('build', 'src', duplicate=0)
 env['OBJPREFIX'] = os.path.join('build', '')
 
@@ -38,8 +43,12 @@ if env["target"] in ["editor", "template_debug"]:
 # Allow overriding libuv build directory to support side-by-side platform builds.
 uv_build_dir = os.environ.get('LIBUV_BUILD_DIR', 'build')
 
+if env['no_pty']:
+    env.Append(CPPDEFINES=['_PTY_EXCLUDED'])
+
 if env['platform'] == 'linux' or env['platform'] == 'macos':
-    env.Append(LIBS=['util', env.File('thirdparty/libuv/' + uv_build_dir + '/libuv.a')])
+    if not env['no_pty']:
+        env.Append(LIBS=['util', env.File('thirdparty/libuv/' + uv_build_dir + '/libuv.a')])
     if env['platform'] == 'linux':
         env.Append(LIBS=['pthread'])
         env.Append(LINKFLAGS=['-static-libgcc'])
@@ -51,13 +60,14 @@ if env['platform'] == 'linux' or env['platform'] == 'macos':
         env.Append(LINKFLAGS=[f'-Wl,-rpath,$ORIGIN/../lib/{arch}'])
 
 elif env['platform'] == 'windows':
-	# godot-cpp always builds with the non-debug version of the CRT. So we use /MT for both debug and release builds. 
+	# godot-cpp always builds with the non-debug version of the CRT. So we use /MT for both debug and release builds.
 	env.Append(CCFLAGS=["-MT"])
-	env.Append(LIBS=['ws2_32.lib', 'Advapi32', 'User32', 'Userenv', 'iphlpapi', 'dbghelp', 'ole32', 'shell32'])
-	if env["target"] == "template_release":
-		env.Append(LIBS=[env.File('thirdparty/libuv/' + uv_build_dir + '/Release/libuv.lib')])
-	else:
-		env.Append(LIBS=[env.File('thirdparty/libuv/' + uv_build_dir + '/Debug/libuv.lib')])
+	if not env['no_pty']:
+		env.Append(LIBS=['ws2_32.lib', 'Advapi32', 'User32', 'Userenv', 'iphlpapi', 'dbghelp', 'ole32', 'shell32'])
+		if env["target"] == "template_release":
+			env.Append(LIBS=[env.File('thirdparty/libuv/' + uv_build_dir + '/Release/libuv.lib')])
+		else:
+			env.Append(LIBS=[env.File('thirdparty/libuv/' + uv_build_dir + '/Debug/libuv.lib')])
 else:
 	env.Append(CPPDEFINES=['_PTY_DISABLED'])
 
@@ -68,11 +78,12 @@ if env["platform"] == "macos":
         ),
         source=sources,
     )
-    spawn_helper = env.Program(
-        "../lib/spawn-helper",
-        source="thirdparty/node-pty/src/unix/spawn-helper.cc"
-    )
-    Default(spawn_helper)
+    if not env['no_pty']:
+        spawn_helper = env.Program(
+            "../lib/spawn-helper",
+            source="thirdparty/node-pty/src/unix/spawn-helper.cc"
+        )
+        Default(spawn_helper)
 else:
     library = env.SharedLibrary(
         "../lib/libgodot-xterm{}{}".format(env["suffix"], env["SHLIBSUFFIX"]),

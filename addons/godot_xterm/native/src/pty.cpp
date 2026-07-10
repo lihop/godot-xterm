@@ -1,3 +1,5 @@
+#if !defined(_PTY_EXCLUDED)
+
 #include "pty.h"
 
 #include <godot_cpp/classes/mutex.hpp>
@@ -596,3 +598,5 @@ Error PTY::_pipe_open(const int fd, uv_pipe_t* pipe) {
 
     return OK;
 }
+
+#endif
