@@ -137,6 +137,16 @@ class TestBell:
 		subject.write("\a")
 		assert_signal_emit_count(subject, "bell", 2)
 
+	func test_bell_unmute() -> void:
+		watch_signals(subject)
+		subject.bell_cooldown = 0
+		subject.bell_muted = true
+		subject.write("\a")
+		assert_signal_emit_count(subject, "bell", 0)
+		subject.bell_muted = false
+		subject.write("\a")
+		assert_signal_emit_count(subject, "bell", 1)
+
 
 class TestCursorPos:
 	extends TerminalTest
@@ -181,6 +191,15 @@ class TestWrite:
 	func test_data_sent_not_emitted_when_empty_string_written():
 		subject.write("")
 		assert_signal_emit_count(subject, "data_sent", 0)
+
+	func test_returns_empty_string_when_no_response():
+		var result = subject.write("hello")
+		assert_eq(result, "")
+
+	func test_write_accepts_packed_byte_array():
+		var result = subject.write(PackedByteArray([0x68, 0x69]))  # "hi"
+		assert_eq(result, "")
+		assert_string_contains(subject.copy_all(), "hi")
 
 
 class TestCopy:
@@ -573,6 +592,23 @@ class TestSize:
 		watch_signals(subject)
 		subject.size = Vector2(200, 100)
 		assert_signal_emitted(subject, "size_changed")
+
+	func test_size_changed_carries_vector2i():
+		watch_signals(subject)
+		subject.size = Vector2(200, 100)
+		var params = get_signal_parameters(subject, "size_changed", 0)
+		assert_not_null(params, "size_changed should have been emitted")
+		assert_eq(typeof(params[0]), TYPE_VECTOR2I)
+
+	func test_size_changed_dimensions_match_get_cols_rows():
+		watch_signals(subject)
+		subject.size = Vector2(400, 200)
+		var count = get_signal_emit_count(subject, "size_changed")
+		assert_gt(count, 0, "size_changed should have been emitted")
+		var params = get_signal_parameters(subject, "size_changed", count - 1)
+		var reported: Vector2i = params[0]
+		assert_eq(reported.x, subject.get_cols())
+		assert_eq(reported.y, subject.get_rows())
 
 	func test_cols_decrease_when_narrowed():
 		subject.size = Vector2(800, 400)
