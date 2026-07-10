@@ -40,9 +40,7 @@ var editor_settings: EditorSettings
 
 @onready var is_ready := true
 
-var _theme := Theme.new()
 var _settings: TerminalSettings
-var _tab_container_min_size
 
 
 func _ready():
