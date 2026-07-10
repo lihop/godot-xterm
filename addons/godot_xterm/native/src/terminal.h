@@ -141,6 +141,7 @@ private:
     std::map<FontType, Ref<Font>> fonts;
     int32_t font_size;
     double font_offset;
+    float viewport_scale;
     Vector2 size;
     Vector2 cell_size;
     Vector2i cursor_position;

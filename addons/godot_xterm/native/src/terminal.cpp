@@ -113,6 +113,7 @@ Terminal::Terminal() {
 
     copy_on_selection = false;
     open_links_on_click = true;
+    viewport_scale = 1.0f;
 
     inverse_mode = InverseMode::INVERSE_MODE_INVERT;
     set_process(true);
@@ -554,8 +555,14 @@ void Terminal::update_sizes(bool force) {
     rs->canvas_item_set_transform(back_canvas_item, transform);
     rs->canvas_item_set_transform(fore_canvas_item, transform);
 
+    viewport_scale = DisplayServer::get_singleton()->screen_get_scale();
+
     tsm_screen_resize(screen, cols, rows);
-    rs->viewport_set_size(viewport, size.x, size.y);
+    rs->viewport_set_size(viewport, size.x * viewport_scale, size.y * viewport_scale);
+
+    Transform2D char_transform;
+    char_transform.scale(Vector2(viewport_scale, viewport_scale));
+    rs->canvas_item_set_transform(char_canvas_item, char_transform);
 
     back_image = Image::create(std::max(cols, 1u), std::max(rows, 1u), false, Image::FORMAT_RGBA8);
     back_texture->set_image(back_image);
