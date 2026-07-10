@@ -103,12 +103,15 @@ private:
     void _on_exit(int exit_code, int exit_signal);
     void _close();
     void _init_uv_handles();
+    void _process_write_queue();
 
     Ref<Thread> thread;
     Ref<Mutex> buffer_write_mutex;
     Ref<Mutex> close_mutex;
+    mutable Ref<Mutex> write_queue_mutex;
     Ref<Semaphore> buffer_cleared;
     PackedByteArray buffer;
+    mutable PackedByteArray write_queue;
     SafeFlag stop_thread;
     uv_async_t async_handle;
     bool use_threads;

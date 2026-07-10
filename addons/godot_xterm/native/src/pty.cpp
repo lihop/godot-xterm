@@ -29,7 +29,7 @@
 using namespace godot;
 
 void _alloc_buffer(uv_handle_t* handle, size_t suggested_size, uv_buf_t* buf);
-void _write_cb(uv_write_t* req, int status) { std::free(req); }
+void _write_cb(uv_write_t* req, int status) { std::free(req->data); std::free(req); }
 void _close_cb(uv_handle_t* handle) { /* no-op */ };
 
 void PTY::_bind_methods() {
@@ -87,7 +87,10 @@ void PTY::_bind_methods() {
 
 void PTY::_init_uv_handles() {
     uv_loop_init(&loop);
-    uv_async_init(&loop, &async_handle, [](uv_async_t* handle) {});
+    uv_async_init(&loop, &async_handle, [](uv_async_t* handle) {
+        static_cast<PTY*>(handle->data)->_process_write_queue();
+    });
+    async_handle.data = this;
     uv_pipe_init(&loop, &pipe, false);
 #ifdef _WIN32
     uv_pipe_init(&loop, &pipe_out, false);
@@ -101,6 +104,7 @@ PTY::PTY() {
     set_process_internal(false);
     thread.instantiate();
     buffer_write_mutex.instantiate();
+    write_queue_mutex.instantiate();
     buffer_cleared.instantiate();
     close_mutex.instantiate();
 
@@ -301,20 +305,31 @@ void PTY::write(const Variant& data) const {
 
     if (status == STATUS_OPEN) {
 #if defined(__linux__) || defined(__APPLE__) || defined(_WIN32)
-        uv_buf_t buf;
-        buf.base = (char*)bytes.ptr();
-        buf.len = bytes.size();
-        uv_write_t* req = (uv_write_t*)malloc(sizeof(uv_write_t));
-        req->data = (void*)buf.base;
-#endif
-
+        if (use_threads) {
+            // Queue write for the PTY thread, which exclusively owns the uv loop.
+            // Driving the loop from two threads triggers a libuv epoll assertion.
+            {
+                MutexLock lock(*write_queue_mutex.ptr());
+                write_queue.append_array(bytes);
+            }
+            uv_async_send((uv_async_t*)&async_handle);
+        } else {
+            // Non-threaded: main thread owns the loop exclusively.
+            char* data = (char*)malloc(bytes.size());
+            memcpy(data, bytes.ptr(), bytes.size());
+            uv_buf_t buf;
+            buf.base = data;
+            buf.len = bytes.size();
+            uv_write_t* req = (uv_write_t*)malloc(sizeof(uv_write_t));
+            req->data = data;
 #if defined(__linux__) || defined(__APPLE__)
-        uv_write(req, (uv_stream_t*)&pipe, &buf, 1, _write_cb);
+            uv_write(req, (uv_stream_t*)&pipe, &buf, 1, _write_cb);
 #elif defined(_WIN32)
-        uv_write(req, (uv_stream_t*)&pipe_out, &buf, 1, _write_cb);
+            uv_write(req, (uv_stream_t*)&pipe_out, &buf, 1, _write_cb);
 #endif
-
-        uv_run((uv_loop_t*)&loop, UV_RUN_NOWAIT);
+            uv_run((uv_loop_t*)&loop, UV_RUN_NOWAIT);
+        }
+#endif
     }
 }
 
@@ -348,6 +363,36 @@ void PTY::_thread_func() {
             buffer_cleared->wait();
         }
     }
+}
+
+void PTY::_process_write_queue() {
+    if (stop_thread.is_set())
+        return;
+
+    write_queue_mutex->lock();
+    if (write_queue.size() == 0) {
+        write_queue_mutex->unlock();
+        return;
+    }
+    PackedByteArray pending = write_queue;
+    write_queue.clear();
+    write_queue_mutex->unlock();
+
+    char* data = (char*)malloc(pending.size());
+    memcpy(data, pending.ptr(), pending.size());
+
+    uv_buf_t buf;
+    buf.base = data;
+    buf.len = pending.size();
+
+    uv_write_t* req = (uv_write_t*)malloc(sizeof(uv_write_t));
+    req->data = data;
+
+#if defined(__linux__) || defined(__APPLE__)
+    uv_write(req, (uv_stream_t*)&pipe, &buf, 1, _write_cb);
+#elif defined(_WIN32)
+    uv_write(req, (uv_stream_t*)&pipe_out, &buf, 1, _write_cb);
+#endif
 }
 
 void PTY::_close() {
@@ -393,6 +438,11 @@ void PTY::_close() {
     {
         MutexLock buffer_lock(*buffer_write_mutex.ptr());
         buffer.clear();
+    }
+
+    {
+        MutexLock queue_lock(*write_queue_mutex.ptr());
+        write_queue.clear();
     }
 
     // Reinitialize loop and handles for next fork

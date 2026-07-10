@@ -168,6 +168,27 @@ func test_emits_exited_with_signal():
 	assert_signal_emitted_with_parameters(subject, "exited", [0, PTY.IPCSIGNAL_SIGSEGV])
 
 
+class TestPTYConcurrentWrites:
+	# Regression test for #170: concurrent uv_loop access from PTY thread and
+	# main thread triggered SIGABRT (exit 134). Verify that spamming write()
+	# from the main thread while the PTY thread pumps output no longer crashes.
+	extends GodotXtermTest
+
+	func get_described_class():
+		return PTY
+
+	func test_writes_from_main_thread_while_pty_thread_runs():
+		subject.call_deferred("fork", "sh", ["-c", "yes"])
+		await wait_idle_frames(2)
+		for i in 500:
+			subject.write("x")
+			if i % 100 == 0:
+				await wait_idle_frames(1)
+		subject.call_deferred("kill", PTY.IPCSIGNAL_SIGKILL)
+		await wait_for_signal(subject.exited, 3)
+		assert_true(true, "No crash after 500 concurrent main-thread writes")
+
+
 # Run the same tests, but with use_threads = false.
 class TestNoThreads:
 	extends NixTest
