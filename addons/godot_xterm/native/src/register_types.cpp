@@ -1,6 +1,6 @@
 #include "register_types.h"
 
-#if !defined(_PTY_DISABLED)
+#if !defined(_PTY_EXCLUDED)
 #include "pty.h"
 #endif
 #include "terminal.h"
@@ -16,7 +16,7 @@ void initialize_godot_xterm_module(ModuleInitializationLevel p_level) {
         return;
     }
 
-#if !defined(_PTY_DISABLED)
+#if !defined(_PTY_EXCLUDED)
     ClassDB::register_class<PTY>();
 #endif
     ClassDB::register_class<Terminal>();
