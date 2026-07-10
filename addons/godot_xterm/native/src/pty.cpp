@@ -222,6 +222,7 @@ Error PTY::fork(const String& file, const PackedStringArray& args, const String&
 #endif
 
     status = STATUS_OPEN;
+    handles_need_cleanup = true;
 
     _pipe_open(fd, &pipe);
 #ifdef _WIN32
@@ -352,9 +353,10 @@ void PTY::_thread_func() {
 void PTY::_close() {
     // Prevent multiple close calls and ensure thread-safe closing
     MutexLock lock(*close_mutex.ptr());
-    if (status == STATUS_CLOSED) {
+    if (!handles_need_cleanup) {
         return;
     }
+    handles_need_cleanup = false;
     status = STATUS_CLOSED;
 
     if (use_threads) {
@@ -386,6 +388,11 @@ void PTY::_close() {
     // Attempt to close loop. Drain loop first if busy.
     while (uv_loop_close(&loop) == UV_EBUSY) {
         uv_run(&loop, UV_RUN_NOWAIT);
+    }
+
+    {
+        MutexLock buffer_lock(*buffer_write_mutex.ptr());
+        buffer.clear();
     }
 
     // Reinitialize loop and handles for next fork
@@ -506,8 +513,7 @@ void PTY::_read_cb(uv_stream_t* pipe, ssize_t nread, const uv_buf_t* buf) {
                 // Can happen when the process exits.
                 // As long as PTY has caught it, we should be fine.
                 uv_read_stop(pipe);
-                // Close resources to allow reuse
-                pty->_close();
+                pty->status = PTY::Status::STATUS_CLOSED;
                 return;
             default:
                 pty->status = PTY::Status::STATUS_ERROR;
