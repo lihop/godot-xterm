@@ -553,3 +553,153 @@ class TestModifierKeys:
 			PackedByteArray([0x1D]),
 			"Ctrl+AltGr+9 should send Ctrl+] (GS) control character"
 		)
+
+
+class TestSize:
+	extends TerminalTest
+
+	func test_get_cols_positive():
+		assert_gt(subject.get_cols(), 0)
+
+	func test_get_rows_positive():
+		assert_gt(subject.get_rows(), 0)
+
+	func test_get_cell_size_positive():
+		var cell = subject.get_cell_size()
+		assert_gt(cell.x, 0.0)
+		assert_gt(cell.y, 0.0)
+
+	func test_size_changed_on_resize():
+		watch_signals(subject)
+		subject.size = Vector2(200, 100)
+		assert_signal_emitted(subject, "size_changed")
+
+	func test_cols_decrease_when_narrowed():
+		subject.size = Vector2(800, 400)
+		var wide_cols = subject.get_cols()
+		subject.size = Vector2(200, 400)
+		assert_lt(subject.get_cols(), wide_cols)
+
+	func test_rows_decrease_when_shortened():
+		subject.size = Vector2(400, 400)
+		var tall_rows = subject.get_rows()
+		subject.size = Vector2(400, 100)
+		assert_lt(subject.get_rows(), tall_rows)
+
+
+class TestWriteInput:
+	extends TerminalTest
+
+	func test_write_packed_byte_array():
+		subject.write(PackedByteArray([0x41]))  # ASCII 'A'
+		assert_string_contains(subject.copy_all(), "A")
+
+	func test_write_packed_byte_array_escape_sequence():
+		var response = subject.write(PackedByteArray([0x1B, 0x5B, 0x36, 0x6E]))  # ESC[6n
+		assert_eq(response, "[1;1R")
+
+	func test_write_utf8_multibyte():
+		subject.write("こんにちは")
+		assert_string_contains(subject.copy_all(), "こんにちは")
+
+
+class TestCursorMovement:
+	extends TerminalTest
+
+	func test_cup_moves_cursor():
+		subject.write("[3;5H")  # CSI 3;5 H = move to row 3, col 5
+		assert_eq(subject.get_cursor_pos(), Vector2i(4, 2))
+
+	func test_cuu_moves_cursor_up():
+		subject.write("\r\n\r\n")  # Move down 2 rows
+		subject.write("[2A")  # CSI 2 A = cursor up 2
+		assert_eq(subject.get_cursor_pos().y, 0)
+
+	func test_cuf_moves_cursor_right():
+		subject.write("[5C")  # CSI 5 C = cursor right 5
+		assert_eq(subject.get_cursor_pos().x, 5)
+
+	func test_cub_moves_cursor_left():
+		subject.write("[10C")  # Move right 10
+		subject.write("[3D")   # CSI 3 D = cursor left 3
+		assert_eq(subject.get_cursor_pos().x, 7)
+
+
+class TestEraseSequences:
+	extends TerminalTest
+
+	func test_erase_in_line_from_cursor():
+		subject.write("Hello World")
+		subject.write("[6D")   # Move left 6 (cursor now at 'W')
+		subject.write("[0K")   # CSI 0 K = erase from cursor to end of line
+		assert_false(subject.copy_all().contains("World"))
+
+	func test_erase_in_display_clears_screen():
+		subject.write("Hello\r\nWorld")
+		subject.write("[2J")   # CSI 2 J = erase entire display
+		subject.write("[H")    # Move cursor home
+		var content = subject.copy_all().strip_edges()
+		assert_false(content.contains("Hello") or content.contains("World"))
+
+
+class TestMaxScrollback:
+	extends TerminalTest
+
+	func test_has_property_max_scrollback():
+		assert_has_property("max_scrollback", TYPE_INT)
+
+	func test_max_scrollback_default_is_positive():
+		assert_gt(subject.max_scrollback, 0)
+
+	func test_max_scrollback_limits_copy_all():
+		subject.max_scrollback = 5
+		for i in range(50):
+			subject.write("line %d\r\n" % i)
+		var content = subject.copy_all()
+		var line_count = content.split("\n").size()
+		assert_lt(line_count, 40)
+
+
+class TestInverseMode:
+	extends TerminalTest
+
+	func test_has_property_inverse_mode():
+		assert_has_property("inverse_mode", TYPE_INT)
+
+	func test_inverse_mode_default_is_invert():
+		assert_eq(subject.inverse_mode, Terminal.INVERSE_MODE_INVERT)
+
+	func test_inverse_mode_can_be_set_to_swap():
+		subject.inverse_mode = Terminal.INVERSE_MODE_SWAP
+		assert_eq(subject.inverse_mode, Terminal.INVERSE_MODE_SWAP)
+
+	func test_inverse_mode_can_be_restored():
+		subject.inverse_mode = Terminal.INVERSE_MODE_SWAP
+		subject.inverse_mode = Terminal.INVERSE_MODE_INVERT
+		assert_eq(subject.inverse_mode, Terminal.INVERSE_MODE_INVERT)
+
+
+class TestAlternateScreen:
+	extends TerminalTest
+
+	func test_entering_alternate_screen_does_not_crash():
+		subject.write("[?1049h")
+		assert_true(true)
+
+	func test_exiting_alternate_screen_does_not_crash():
+		subject.write("[?1049h")
+		subject.write("[?1049l")
+		assert_true(true)
+
+	func test_content_on_primary_screen_preserved():
+		subject.write("primary content")
+		subject.write("[?1049h")  # Switch to alt screen
+		subject.write("alt content")
+		subject.write("[?1049l")  # Switch back to primary
+		assert_string_contains(subject.copy_all(), "primary content")
+
+	func test_alt_screen_does_not_bleed_into_primary():
+		subject.write("[?1049h")
+		subject.write("alt content")
+		subject.write("[?1049l")
+		assert_false(subject.copy_all().contains("alt content"))
