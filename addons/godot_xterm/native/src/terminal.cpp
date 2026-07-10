@@ -225,7 +225,8 @@ void Terminal::_notification(int what) {
             update_theme();
             [[fallthrough]];
         }
-        case NOTIFICATION_RESIZED: {
+        case NOTIFICATION_RESIZED:
+        case NOTIFICATION_WM_MOUSE_ENTER: {
             update_sizes();
             break;
         }
@@ -555,7 +556,8 @@ void Terminal::update_sizes(bool force) {
     rs->canvas_item_set_transform(back_canvas_item, transform);
     rs->canvas_item_set_transform(fore_canvas_item, transform);
 
-    viewport_scale = DisplayServer::get_singleton()->screen_get_scale();
+    int screen_idx = DisplayServer::get_singleton()->window_get_current_screen();
+    viewport_scale = DisplayServer::get_singleton()->screen_get_scale(screen_idx);
 
     tsm_screen_resize(screen, cols, rows);
     rs->viewport_set_size(viewport, size.x * viewport_scale, size.y * viewport_scale);
