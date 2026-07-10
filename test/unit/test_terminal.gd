@@ -624,3 +624,16 @@ class TestMouseTracking:
 		await wait_frames(1)
 		assert_string_contains(_sent_string(), "\u001b[Z")
 		assert_true(subject.has_focus())
+
+
+	func test_wheel_scrolls_via_arrow_keys_on_alternate_screen() -> void:
+		subject.write("\u001b[?1049h")
+		await wait_frames(1)
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_WHEEL_UP
+		ev.pressed = true
+		ev.position = subject.get_global_position() + Vector2(10, 10)
+		ev.global_position = ev.position
+		subject.get_viewport().push_input(ev)
+		await wait_frames(1)
+		assert_string_contains(_sent_string(), "\u001b[A")

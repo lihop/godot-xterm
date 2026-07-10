@@ -944,7 +944,21 @@ void Terminal::_handle_mouse_wheel(Ref<InputEventMouseButton> event) {
         // Otherwise, just scroll 3 lines.
         int speed = event->is_alt_pressed() ? 15 : 3;
         double factor = event->get_factor();
-        (*scroll_func)(screen, speed* factor);
+        int amount = std::max(1.0, speed * factor);
+
+        // The alternate screen has no scrollback; translate the wheel to
+        // arrow keys so fullscreen applications can scroll (alternate
+        // scroll mode).
+        if (tsm_screen_get_flags(screen) & TSM_SCREEN_ALTERNATE) {
+            uint32_t keysym = event->get_button_index() == MOUSE_BUTTON_WHEEL_UP
+                    ? XKB_KEY_Up
+                    : XKB_KEY_Down;
+            for (int i = 0; i < amount; i++)
+                tsm_vte_handle_keyboard(vte, keysym, 0, 0, TSM_VTE_INVALID);
+            return;
+        }
+
+        (*scroll_func)(screen, amount);
         queue_redraw();
     }
 }
