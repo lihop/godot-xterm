@@ -344,3 +344,12 @@ class MacOSHelper:
 			file_name = dir.get_next()
 
 		return pts
+
+
+func test_fork_after_exit_succeeds():
+	subject.call_deferred("fork", "sh", ["-c", "exit 0"])
+	await wait_for_signal(subject.exited, 5)
+	var err = subject.fork("sh", ["-c", "echo refork-ok"])
+	assert_eq(err, OK)
+	await wait_for_signal(subject.data_received, 5)
+	assert_signal_emitted(subject, "data_received")
