@@ -31,7 +31,10 @@
 using namespace godot;
 
 void _alloc_buffer(uv_handle_t* handle, size_t suggested_size, uv_buf_t* buf);
-void _write_cb(uv_write_t* req, int status) { std::free(req->data); std::free(req); }
+void _write_cb(uv_write_t* req, int status) {
+    std::free(req->data);
+    std::free(req);
+}
 void _close_cb(uv_handle_t* handle) { /* no-op */ };
 
 void PTY::_bind_methods() {
