@@ -323,7 +323,7 @@ jobs:
             os: ubuntu-22.04
             godot-version: "v4.4.1-stable"
           - platform: macos
-            arch: x86_64
+            arch: universal
             os: macos-15
             godot-version: "v4.4.1-stable"
           - platform: windows
@@ -335,7 +335,7 @@ jobs:
             os: ubuntu-22.04
             godot-version: "v4.6.3-stable"
           - platform: macos
-            arch: x86_64
+            arch: universal
             os: macos-15
             godot-version: "v4.6.3-stable"
           - platform: windows
@@ -347,7 +347,7 @@ jobs:
             os: ubuntu-22.04
             godot-version: "v4.7.2-stable"
           - platform: macos
-            arch: x86_64
+            arch: universal
             os: macos-15
             godot-version: "v4.7.2-stable"
           - platform: windows
