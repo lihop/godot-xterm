@@ -3,6 +3,7 @@ name: "Build and Test"
 on:
   push:
   pull_request:
+  workflow_dispatch:
   schedule: # Build and test daily.
     - cron: 0 11 * * *
 
@@ -10,6 +11,7 @@ jobs:
   build-linux:
     name: "Build (linux, ${{ matrix.arch }}, ${{ matrix.target }}) #${{ github.run_number }}"
     runs-on: ubuntu-22.04
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -56,6 +58,7 @@ jobs:
   build-other-platforms:
     name: "Build (${{ matrix.platform }}, ${{ matrix.arch }}, ${{ matrix.target}}) #${{ github.run_number }}"
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -214,6 +217,7 @@ jobs:
   web-export:
     name: "Web Export"
     runs-on: ubuntu-22.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - id: install-chrome
@@ -271,6 +275,7 @@ jobs:
   test:
     name: Test (${{ matrix.platform }}, ${{ matrix.arch }}, ${{ matrix.godot-version }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -371,6 +376,7 @@ jobs:
   benchmark:
     name: Benchmark (${{matrix.benchmark}})
     runs-on: ubuntu-latest
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -431,6 +437,7 @@ jobs:
   process-benchmarks:
     name: Process Benchmarks
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [benchmark]
     permissions:
       deployments: write
@@ -469,6 +476,7 @@ jobs:
   merge-artifacts:
     name: Merge Artifacts
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [build-linux, build-other-platforms]
     strategy:
       matrix:
@@ -483,6 +491,7 @@ jobs:
   package-for-asset-lib:
     name: Package for Asset Library
     runs-on: ubuntu-22.04
+    timeout-minutes: 15
     needs: [merge-artifacts]
     steps:
       - uses: actions/checkout@v4
@@ -544,6 +553,7 @@ jobs:
   check-pre-commit:
     name: "Check Pre-Commit"
     runs-on: ubuntu-22.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: pre-commit/action@v3.0.1
