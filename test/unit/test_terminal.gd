@@ -631,7 +631,6 @@ class TestMouseTracking:
 		await wait_process_frames(1)
 		assert_eq(_sent_string(), "")
 
-
 	func test_shift_tab_sends_backtab_and_keeps_focus() -> void:
 		var ev := InputEventKey.new()
 		ev.keycode = KEY_BACKTAB
@@ -643,7 +642,6 @@ class TestMouseTracking:
 		assert_string_contains(_sent_string(), "\u001b[Z")
 		assert_true(subject.has_focus())
 
-
 	func test_wheel_scrolls_via_arrow_keys_on_alternate_screen() -> void:
 		subject.write("\u001b[?1049h")
 		await wait_process_frames(1)
@@ -654,6 +652,7 @@ class TestMouseTracking:
 		subject._on_gui_input(ev)
 		await wait_process_frames(1)
 		assert_string_contains(_sent_string(), "\u001b[A")
+
 
 class TestKeyboardScrolling:
 	# Tests for scrolling the scrollback buffer with the keyboard.
@@ -729,6 +728,7 @@ class TestKeyboardScrolling:
 		assert_eq(first_visible_line_number(), bottom - 1)
 		press_key(KEY_A)
 		assert_eq(first_visible_line_number(), bottom)
+
 
 class TestSize:
 	extends TerminalTest
@@ -813,7 +813,7 @@ class TestCursorMovement:
 
 	func test_cub_moves_cursor_left():
 		subject.write("[10C")  # Move right 10
-		subject.write("[3D")   # CSI 3 D = cursor left 3
+		subject.write("[3D")  # CSI 3 D = cursor left 3
 		assert_eq(subject.get_cursor_pos().x, 7)
 
 
@@ -822,14 +822,14 @@ class TestEraseSequences:
 
 	func test_erase_in_line_from_cursor():
 		subject.write("Hello World")
-		subject.write("[6D")   # Move left 6 (cursor now at 'W')
-		subject.write("[0K")   # CSI 0 K = erase from cursor to end of line
+		subject.write("[6D")  # Move left 6 (cursor now at 'W')
+		subject.write("[0K")  # CSI 0 K = erase from cursor to end of line
 		assert_false(subject.copy_all().contains("World"))
 
 	func test_erase_in_display_clears_screen():
 		subject.write("Hello\r\nWorld")
-		subject.write("[2J")   # CSI 2 J = erase entire display
-		subject.write("[H")    # Move cursor home
+		subject.write("[2J")  # CSI 2 J = erase entire display
+		subject.write("[H")  # Move cursor home
 		var content = subject.copy_all().strip_edges()
 		assert_false(content.contains("Hello") or content.contains("World"))
 
