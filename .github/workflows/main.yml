@@ -318,6 +318,42 @@ jobs:
           - platform: windows
             arch: arm64
             os: windows-11-arm
+          - platform: linux
+            arch: x86_64
+            os: ubuntu-22.04
+            godot-version: "v4.4.1-stable"
+          - platform: macos
+            arch: x86_64
+            os: macos-15
+            godot-version: "v4.4.1-stable"
+          - platform: windows
+            arch: x86_64
+            os: windows-2022
+            godot-version: "v4.4.1-stable"
+          - platform: linux
+            arch: x86_64
+            os: ubuntu-22.04
+            godot-version: "v4.6.3-stable"
+          - platform: macos
+            arch: x86_64
+            os: macos-15
+            godot-version: "v4.6.3-stable"
+          - platform: windows
+            arch: x86_64
+            os: windows-2022
+            godot-version: "v4.6.3-stable"
+          - platform: linux
+            arch: x86_64
+            os: ubuntu-22.04
+            godot-version: "v4.7.2-stable"
+          - platform: macos
+            arch: x86_64
+            os: macos-15
+            godot-version: "v4.7.2-stable"
+          - platform: windows
+            arch: x86_64
+            os: windows-2022
+            godot-version: "v4.7.2-stable"
     steps:
       - uses: actions/checkout@v4
       - name: Setup Godot
