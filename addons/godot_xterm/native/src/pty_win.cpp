@@ -366,6 +366,14 @@ HRESULT InitializeStartupInfoAttachedToPseudoConsole(STARTUPINFOEX* pStartupInfo
 
         pStartupInfo->StartupInfo.cb = sizeof(STARTUPINFOEX);
 
+        // Do not let the child pick up this process's standard handles. If they are redirected
+        // (a file, a pipe, CI logging) the child would otherwise write there instead of to the
+        // pseudoconsole.
+        pStartupInfo->StartupInfo.dwFlags |= STARTF_USESTDHANDLES;
+        pStartupInfo->StartupInfo.hStdInput = NULL;
+        pStartupInfo->StartupInfo.hStdOutput = NULL;
+        pStartupInfo->StartupInfo.hStdError = NULL;
+
         // Get the size of the thread attribute list.
         InitializeProcThreadAttributeList(NULL, 1, 0, &attrListSize);
 
