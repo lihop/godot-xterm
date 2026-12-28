@@ -13,6 +13,7 @@
 
 #if (defined(__linux__) || defined(__APPLE__)) && !defined(_PTY_DISABLED)
 #include "pty_unix.h"
+#include <sys/stat.h>
 #include <unistd.h>
 #elif defined(_WIN32) && !defined(_PTY_DISABLED)
 #include "pty_win.h"
@@ -216,6 +217,9 @@ Error PTY::fork(const String& file, const PackedStringArray& args, const String&
 
 #if defined(__linux__) || defined(__APPLE__)
     String helper_path = ProjectSettings::get_singleton()->globalize_path("res://addons/godot_xterm/lib/spawn-helper");
+    CharString helper_cstr = helper_path.utf8();
+    if (access(helper_cstr.get_data(), X_OK) != 0)
+        chmod(helper_cstr.get_data(), 0755);
     result = PTYUnix::fork(fork_file, args, _parse_env(fork_env), cwd, p_cols, p_rows, -1, -1, true, helper_path, Callable(this, "_on_exit"));
 #endif
 
