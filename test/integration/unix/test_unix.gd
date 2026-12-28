@@ -252,4 +252,3 @@ class MacOSHelper:
 			file_name = dir.get_next()
 
 		return pts
-

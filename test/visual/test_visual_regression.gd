@@ -28,7 +28,9 @@ func assert_match(reference: String):
 	var image = get_viewport().get_texture().get_image()
 	image.crop(TERMINAL_SIZE.x, TERMINAL_SIZE.y)
 	var reference_path = "res://test/visual/baseline/%s.png" % reference
-	var platform_path = "res://test/visual/baseline/%s.%s.png" % [reference, OS.get_name().to_lower()]
+	var platform_path = (
+		"res://test/visual/baseline/%s.%s.png" % [reference, OS.get_name().to_lower()]
+	)
 	if FileAccess.file_exists(platform_path):
 		reference_path = platform_path
 
