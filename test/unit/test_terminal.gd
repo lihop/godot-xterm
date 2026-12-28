@@ -478,15 +478,16 @@ class TestModifierKeys:
 			"Ctrl+C should send ETX if ascii is 'c' (even if keysym is not KEY_C)"
 		)
 
-	func test_alt_arrow_keys_prepend_escape():
+	func test_alt_arrow_keys_send_modified_escape_sequences():
 		watch_signals(subject)
 		press_key_with_modifiers(KEY_LEFT, 0, [KEY_ALT])
 		await wait_for_signal(subject.data_sent, 1)
-		assert_signal_emit_count(subject, "data_sent", 2)
-		var escape_signal = get_signal_parameters(subject, "data_sent", 0)[0]
-		var arrow_signal = get_signal_parameters(subject, "data_sent", 1)[0]
-		assert_eq(escape_signal, PackedByteArray([27]), "Should send ESC first")
-		assert_eq(arrow_signal, PackedByteArray([27, 91, 68]), "Should send arrow sequence second")
+		assert_signal_emit_count(subject, "data_sent", 1)
+		assert_eq(
+			get_signal_parameters(subject, "data_sent", 0)[0],
+			PackedByteArray([27, 91, 49, 59, 51, 68]),
+			"Alt+LeftArrow should send ESC[1;3D"
+		)
 
 	func test_ctrl_arrow_keys_send_escape_sequences():
 		press_key_with_modifiers(KEY_LEFT, 0, [KEY_CTRL])
