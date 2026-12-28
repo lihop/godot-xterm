@@ -870,21 +870,41 @@ String Terminal::_copy_screen(ScreenCopyFunction func) {
 }
 
 void Terminal::select(const int p_from_line, const int p_from_column, const int p_to_line, const int p_to_column) {
-    int from_line = std::clamp((int)p_from_line, 0, (int)rows);
+    int from_line = std::clamp((int)p_from_line, 0, (int)rows - 1);
     int from_column = std::clamp((int)p_from_column, 0, (int)cols);
-    int to_line = std::clamp((int)p_to_line, 0, (int)rows);
+    int to_line = std::clamp((int)p_to_line, 0, (int)rows - 1);
     int to_column = std::clamp((int)p_to_column, 0, (int)cols);
+    bool past_end = p_to_line >= (int)rows || p_from_line >= (int)rows;
 
-    if (from_line > to_line) {
+    if (from_line > to_line || (from_line == to_line && from_column > to_column)) {
         std::swap(to_line, from_line);
-        std::swap(to_column, from_column);
-    } else if ((from_line == to_line) && (from_column > to_column)) {
         std::swap(to_column, from_column);
     }
 
+    // The end column is exclusive. An end at column 0 therefore finishes on
+    // the last cell of the previous line, and a start past the last column
+    // begins on the next line.
+    if (to_column == 0) {
+        --to_line;
+        to_column = cols;
+        past_end = true;
+    }
+    if (from_column >= (int)cols) {
+        ++from_line;
+        from_column = 0;
+    }
     to_column -= 1;
 
     tsm_screen_selection_reset(screen);
+    selection_past_end = past_end;
+
+    if (from_line > to_line || (from_line == to_line && from_column > to_column)) {
+        selecting = false;
+        selection_past_end = false;
+        queue_redraw();
+        return;
+    }
+
     tsm_screen_selection_start(screen, from_column, from_line);
     tsm_screen_selection_target(screen, to_column, to_line);
 
@@ -908,7 +928,10 @@ String Terminal::copy_all() {
 }
 
 String Terminal::copy_selection() {
-    return _copy_screen(&tsm_screen_selection_copy);
+    String selection = _copy_screen(&tsm_screen_selection_copy);
+    if (selection_past_end && selection.length() > 0)
+        selection += "\n";
+    return selection;
 }
 
 void Terminal::set_copy_on_selection(const bool p_enabled) {
@@ -1193,6 +1216,7 @@ void Terminal::_handle_selection(Ref<InputEventMouse> event) {
             if (selecting) {
                 selecting = false;
                 tsm_screen_selection_reset(screen);
+                selection_past_end = false;
                 queue_redraw();
             }
         }
