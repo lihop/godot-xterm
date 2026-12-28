@@ -353,6 +353,22 @@ jobs:
             arch: x86_64
             os: windows-2022
             godot-version: "v4.7.2-stable"
+          - platform: linux
+            arch: x86_32
+            os: ubuntu-22.04
+            godot-version: "v4.7.2-stable"
+          - platform: linux
+            arch: arm64
+            os: ubuntu-24.04-arm
+            godot-version: "v4.7.2-stable"
+          - platform: windows
+            arch: x86_32
+            os: windows-2022
+            godot-version: "v4.7.2-stable"
+          - platform: windows
+            arch: arm64
+            os: windows-11-arm
+            godot-version: "v4.7.2-stable"
     steps:
       - uses: actions/checkout@v4
       - name: Setup Godot
