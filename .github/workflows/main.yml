@@ -3,6 +3,7 @@ name: "Build and Test"
 on:
   push:
   pull_request:
+  workflow_dispatch:
   schedule: # Build and test daily.
     - cron: 0 11 * * *
 
@@ -10,6 +11,7 @@ jobs:
   build-linux:
     name: "Build (linux, ${{ matrix.arch }}, ${{ matrix.target }}) #${{ github.run_number }}"
     runs-on: ubuntu-22.04
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -56,6 +58,7 @@ jobs:
   build-other-platforms:
     name: "Build (${{ matrix.platform }}, ${{ matrix.arch }}, ${{ matrix.target}}) #${{ github.run_number }}"
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -214,6 +217,7 @@ jobs:
   web-export:
     name: "Web Export"
     runs-on: ubuntu-22.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - id: install-chrome
@@ -229,18 +233,30 @@ jobs:
         run: godot --editor --headless --quit-after 100 || true
       - name: Wait for wasm build
         uses: fountainhead/action-wait-for-check@v1.2.0
+        id: wait-for-wasm-build
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           checkName: "Build (web, wasm32, release) #${{ github.run_number }}"
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           timeoutSeconds: 1800
+      - name: Check the wasm build succeeded
+        if: steps.wait-for-wasm-build.outputs.conclusion != 'success'
+        run: |
+          echo "::error::Required check finished with conclusion '${{ steps.wait-for-wasm-build.outputs.conclusion }}'."
+          exit 1
       - name: Wait for linux build # Required for linux-based editor to recognize the GDExtension node types.
         uses: fountainhead/action-wait-for-check@v1.2.0
+        id: wait-for-linux-build
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           checkName: "Build (linux, x86_64, debug) #${{ github.run_number }}"
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           timeoutSeconds: 1800
+      - name: Check the linux build succeeded
+        if: steps.wait-for-linux-build.outputs.conclusion != 'success'
+        run: |
+          echo "::error::Required check finished with conclusion '${{ steps.wait-for-linux-build.outputs.conclusion }}'."
+          exit 1
       - name: Install binary build artifacts
         uses: actions/download-artifact@v4
         with:
@@ -271,6 +287,7 @@ jobs:
   test:
     name: Test (${{ matrix.platform }}, ${{ matrix.arch }}, ${{ matrix.godot-version }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -301,6 +318,42 @@ jobs:
           - platform: windows
             arch: arm64
             os: windows-11-arm
+          - platform: linux
+            arch: x86_64
+            os: ubuntu-22.04
+            godot-version: "v4.4.1-stable"
+          - platform: macos
+            arch: x86_64
+            os: macos-15
+            godot-version: "v4.4.1-stable"
+          - platform: windows
+            arch: x86_64
+            os: windows-2022
+            godot-version: "v4.4.1-stable"
+          - platform: linux
+            arch: x86_64
+            os: ubuntu-22.04
+            godot-version: "v4.6.3-stable"
+          - platform: macos
+            arch: x86_64
+            os: macos-15
+            godot-version: "v4.6.3-stable"
+          - platform: windows
+            arch: x86_64
+            os: windows-2022
+            godot-version: "v4.6.3-stable"
+          - platform: linux
+            arch: x86_64
+            os: ubuntu-22.04
+            godot-version: "v4.7.2-stable"
+          - platform: macos
+            arch: x86_64
+            os: macos-15
+            godot-version: "v4.7.2-stable"
+          - platform: windows
+            arch: x86_64
+            os: windows-2022
+            godot-version: "v4.7.2-stable"
     steps:
       - uses: actions/checkout@v4
       - name: Setup Godot
@@ -327,11 +380,17 @@ jobs:
         run: godot --editor --headless --quit-after 100 || true
       - name: Wait for build
         uses: fountainhead/action-wait-for-check@v1.2.0
+        id: wait-for-build
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           checkName: "Build (${{ matrix.platform }}, ${{ matrix.arch }}, debug) #${{ github.run_number }}"
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           timeoutSeconds: 1800
+      - name: Check the build succeeded
+        if: steps.wait-for-build.outputs.conclusion != 'success'
+        run: |
+          echo "::error::Required check finished with conclusion '${{ steps.wait-for-build.outputs.conclusion }}'."
+          exit 1
       - name: Install binary build artifacts
         uses: actions/download-artifact@v4
         with:
@@ -371,6 +430,7 @@ jobs:
   benchmark:
     name: Benchmark (${{matrix.benchmark}})
     runs-on: ubuntu-latest
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -431,6 +491,7 @@ jobs:
   process-benchmarks:
     name: Process Benchmarks
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [benchmark]
     permissions:
       deployments: write
@@ -469,6 +530,7 @@ jobs:
   merge-artifacts:
     name: Merge Artifacts
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [build-linux, build-other-platforms]
     strategy:
       matrix:
@@ -483,6 +545,7 @@ jobs:
   package-for-asset-lib:
     name: Package for Asset Library
     runs-on: ubuntu-22.04
+    timeout-minutes: 15
     needs: [merge-artifacts]
     steps:
       - uses: actions/checkout@v4
@@ -544,6 +607,7 @@ jobs:
   check-pre-commit:
     name: "Check Pre-Commit"
     runs-on: ubuntu-22.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: pre-commit/action@v3.0.1
