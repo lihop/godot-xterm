@@ -36,9 +36,10 @@ func test_writing_random_data_to_terminal_does_not_crash_application():
 	add_child_autofree(preload("res://test/scenes/write_random.tscn").instantiate())
 	await wait_idle_frames(5, "Writing random data to terminal")
 	# Random bytes produce invalid Unicode codepoint warnings — expected here.
-	for err in gut.error_tracker.get_current_test_errors():
-		if err.is_engine_error():
-			err.handled = true
+	if "error_tracker" in gut:
+		for err in gut.error_tracker.get_current_test_errors():
+			if err.is_engine_error():
+				err.handled = true
 	assert_true(true, "Expected no crash when writing random data to terminal.")
 
 
