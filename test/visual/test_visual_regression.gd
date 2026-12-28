@@ -28,6 +28,9 @@ func assert_match(reference: String):
 	var image = get_viewport().get_texture().get_image()
 	image.crop(TERMINAL_SIZE.x, TERMINAL_SIZE.y)
 	var reference_path = "res://test/visual/baseline/%s.png" % reference
+	var platform_path = "res://test/visual/baseline/%s.%s.png" % [reference, OS.get_name().to_lower()]
+	if FileAccess.file_exists(platform_path):
+		reference_path = platform_path
 
 	if UPDATE or not FileAccess.file_exists(reference_path):
 		image.save_png(reference_path)
@@ -109,8 +112,6 @@ class TestVisualRegression:
 		assert_match("transparency")
 
 	func test_emoji():
-		if OS.get_name() == "Windows":
-			return pending("FIXME: Windows result does not match baseline, but seems more correct.")
 		subject.add_theme_font_override("normal_font", preload("res://themes/fonts/regular.tres"))
 		subject.write("👇😑😩👿👅🥺🙄😧😫😢\r\n")
 		subject.write("👾😠🥳😭👅😫🤩🙃👽😫\r\n")
