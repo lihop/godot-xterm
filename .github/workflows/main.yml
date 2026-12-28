@@ -230,6 +230,12 @@ jobs:
           version: "v4.4.1-stable"
           export-templates: true
       - name: Import assets
+        timeout-minutes: 5
+        continue-on-error: true
+        run: godot --editor --headless --quit-after 100 || true
+      - name: Import assets (second pass)
+        timeout-minutes: 5
+        continue-on-error: true
         run: godot --editor --headless --quit-after 100 || true
       - name: Wait for wasm build
         uses: fountainhead/action-wait-for-check@v1.2.0
@@ -376,6 +382,13 @@ jobs:
       - name: Install dependencies
         run: just install
       - name: Import assets
+        timeout-minutes: 5
+        continue-on-error: true
+        shell: bash
+        run: godot --editor --headless --quit-after 100 || true
+      - name: Import assets (second pass)
+        timeout-minutes: 5
+        continue-on-error: true
         shell: bash
         run: godot --editor --headless --quit-after 100 || true
       - name: Wait for build
@@ -462,6 +475,13 @@ jobs:
         run: | # Use release builds as the build job finishes sooner.
           sed -i 's/template_debug/template_release/g' addons/godot_xterm/godot-xterm.gdextension
       - name: Import assets
+        timeout-minutes: 5
+        continue-on-error: true
+        shell: bash
+        run: godot --editor --headless --quit-after 100 || true
+      - name: Import assets (second pass)
+        timeout-minutes: 5
+        continue-on-error: true
         shell: bash
         run: godot --editor --headless --quit-after 100 || true
       - name: Wait for build
