@@ -750,8 +750,10 @@ void Terminal::draw_screen() {
             int dy = (int)(key / cols), dx = (int)(key % cols);
             for (int ny = dy - 1; ny <= dy + 1; ny++) {
                 for (int nx = dx - 1; nx <= dx + 1; nx++) {
-                    if (nx == dx && ny == dy) continue;
-                    if (nx < 0 || ny < 0 || (unsigned)nx >= cols || (unsigned)ny >= rows) continue;
+                    if (nx == dx && ny == dy)
+                        continue;
+                    if (nx < 0 || ny < 0 || (unsigned)nx >= cols || (unsigned)ny >= rows)
+                        continue;
                     uint32_t nkey = (uint32_t)ny * cols + (uint32_t)nx;
                     if (dirty_cell_set.find(nkey) == dirty_cell_set.end())
                         neighbor_redraw_set.insert(nkey);
@@ -930,11 +932,10 @@ struct RowCollector {
     std::string text;
 };
 
-static int _collect_row_cb(struct tsm_screen* con, uint64_t id, const uint32_t* ch, size_t len,
-                            unsigned int width, unsigned int posx, unsigned int posy,
-                            const struct tsm_screen_attr* attr, tsm_age_t age, void* data) {
+static int _collect_row_cb(struct tsm_screen* con, uint64_t id, const uint32_t* ch, size_t len, unsigned int width, unsigned int posx, unsigned int posy, const struct tsm_screen_attr* attr, tsm_age_t age, void* data) {
     auto* c = static_cast<RowCollector*>(data);
-    if ((int)posy != c->target_row) return 0;
+    if ((int)posy != c->target_row)
+        return 0;
     uint32_t cp = (len > 0) ? ch[0] : 0;
     if (cp == 0) {
         c->text += ' ';
@@ -964,9 +965,8 @@ String Terminal::_get_row_text(int row) const {
 }
 
 static const std::regex URL_PATTERN(
-    R"((https?://|www\.)[^\s<>"'\{\}\|\\^`\[\]]{1,2048})",
-    std::regex::ECMAScript | std::regex::optimize
-);
+        R"((https?://|www\.)[^\s<>"'\{\}\|\\^`\[\]]{1,2048})",
+        std::regex::ECMAScript | std::regex::optimize);
 
 String Terminal::_get_link_at_cell(int col, int row) const {
     String row_text = _get_row_text(row);
@@ -980,10 +980,14 @@ String Terminal::_get_link_at_cell(int col, int row) const {
     for (int i = 0, byte_off = 0; i < (int)cols && byte_off < (int)utf8_row.size(); i++) {
         col_byte_start.push_back(byte_off);
         unsigned char c0 = (unsigned char)utf8_row[byte_off];
-        if (c0 < 0x80) byte_off += 1;
-        else if (c0 < 0xE0) byte_off += 2;
-        else if (c0 < 0xF0) byte_off += 3;
-        else byte_off += 4;
+        if (c0 < 0x80)
+            byte_off += 1;
+        else if (c0 < 0xE0)
+            byte_off += 2;
+        else if (c0 < 0xF0)
+            byte_off += 3;
+        else
+            byte_off += 4;
     }
     col_byte_start.push_back((int)utf8_row.size());
 
