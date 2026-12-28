@@ -759,6 +759,9 @@ class TestSize:
 	func test_size_changed_dimensions_match_get_cols_rows():
 		watch_signals(subject)
 		subject.size = Vector2(400, 200)
+		if OS.get_name() == "Windows":
+			# The ConPTY resize notification is debounced over several frames.
+			await wait_process_frames(70)
 		var count = get_signal_emit_count(subject, "size_changed")
 		assert_gt(count, 0, "size_changed should have been emitted")
 		var params = get_signal_parameters(subject, "size_changed", count - 1)
