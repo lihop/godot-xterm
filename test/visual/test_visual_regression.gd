@@ -121,6 +121,8 @@ class TestVisualRegression:
 		assert_match("emoji")
 
 	func test_solid_invert_selection():
+		if OS.get_name() == "macOS" and Engine.get_version_info().hex >> 8 == 0x0404:
+			return pending("FIXME: Godot 4.4 on macOS samples a black screen texture here.")
 		subject.write("██████████\r\n██████████")
 		subject.add_theme_color_override("background_color", Color.ORANGE)
 		subject.inverse_mode = Terminal.INVERSE_MODE_INVERT
