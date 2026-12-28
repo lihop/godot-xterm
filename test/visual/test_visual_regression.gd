@@ -67,7 +67,7 @@ class TestVisualRegression:
 		await wait_idle_frames(30)
 		assert_match("hollow_cursor")
 
-	func test_default_theme():
+	func write_color_chart():
 		# Print every background color.
 		for i in range(8):
 			subject.write("\u001b[4%dm " % i)  # Regular.
@@ -100,6 +100,24 @@ class TestVisualRegression:
 		subject.write("\u001b[3mL\u001b[0m")  # Italic.
 		subject.write("\u001b[1m\u001b[3mL\u001b[0m")  # Bold Italic.
 
+	func test_default_theme():
+		write_color_chart()
+		await wait_idle_frames(30)
+		assert_match("default_theme")
+
+	func test_default_theme_restored_after_theme_unset():
+		subject.theme = preload("res://themes/retro_green.tres")
+		await wait_idle_frames(5)
+		subject.theme = null
+		write_color_chart()
+		await wait_idle_frames(30)
+		assert_match("default_theme")
+
+	func test_default_theme_restored_after_theme_replaced():
+		subject.theme = preload("res://themes/retro_green.tres")
+		await wait_idle_frames(5)
+		subject.theme = Theme.new()
+		write_color_chart()
 		await wait_idle_frames(30)
 		assert_match("default_theme")
 
