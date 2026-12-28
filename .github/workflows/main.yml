@@ -267,6 +267,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: addons/godot_xterm/lib
+          pattern: "libgodot-xterm-*"
           merge-multiple: true
       - name: Export for web
         shell: bash
@@ -408,6 +409,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: addons/godot_xterm/lib
+          pattern: "libgodot-xterm-*"
           merge-multiple: true
       - name: Set spawn-helper file permissions
         if: ${{ matrix.platform == 'macos' }}
@@ -496,6 +498,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: addons/godot_xterm/lib
+          pattern: "libgodot-xterm-*"
           merge-multiple: true
       - name: Benchmark
         if: steps.wait-for-build.outputs.conclusion == 'success'
