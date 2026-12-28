@@ -1,10 +1,19 @@
-[gd_resource type="Theme" load_steps=4 format=3 uid="uid://blh56m1gdieyu"]
+[gd_resource type="Theme" format=3 uid="uid://blh56m1gdieyu"]
 
 [ext_resource type="Script" uid="uid://b5w7m5xhi0vba" path="res://addons/godot_xterm/resources/xrdb_theme.gd" id="1"]
 [ext_resource type="FontFile" uid="uid://c51gnbjamppg" path="res://addons/godot_xterm/themes/fonts/jet_brains_mono/jet_brains_mono_nl-regular-2.304.ttf" id="2"]
 
 [sub_resource type="FontFile" id="FontFile_tdf0u"]
 fallbacks = Array[Font]([ExtResource("2")])
+cache/0/variation_coordinates = {}
+cache/0/face_index = 0
+cache/0/embolden = 0.0
+cache/0/transform = Transform2D(1, 0, 0, 1, 0, 0)
+cache/0/spacing_top = 0
+cache/0/spacing_bottom = 0
+cache/0/spacing_space = 0
+cache/0/spacing_glyph = 0
+cache/0/baseline_offset = 0.0
 cache/0/16/0/ascent = 0.0
 cache/0/16/0/descent = 0.0
 cache/0/16/0/underline_position = 0.0

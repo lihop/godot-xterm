@@ -16,12 +16,11 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 config/name="GodotXterm"
 run/main_scene="res://examples/menu/menu.tscn"
-config/features=PackedStringArray("4.6")
+config/features=PackedStringArray("4.7")
 config/icon="res://icon.png"
 
 [display]
 
-window/dpi/allow_hidpi=true
 window/vsync/use_vsync=false
 
 [editor_plugins]
