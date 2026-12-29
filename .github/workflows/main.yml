@@ -434,8 +434,9 @@ jobs:
           set -e # Exit on first command failure.
           set -o pipefail # Prevent tee swallowing the exit code.
 
-          if [ "${{ matrix.platform }}" == "windows" ]; then
-            # The setup-godot action does not currently support visual godot 4+ on Windows.
+          # The setup-godot action does not currently support visual godot 4+ on Windows,
+          # and windowed Godot aborts on startup on the Intel macOS runner.
+          if [ "${{ matrix.platform }}" == "windows" ] || [ "${{ matrix.suffix }}" == "intel" ]; then
             just test unit | tee output.log
             just test integration | tee -a output.log
           else
