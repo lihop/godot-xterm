@@ -424,6 +424,13 @@ jobs:
           path: addons/godot_xterm/lib
           pattern: "libgodot-xterm-*"
           merge-multiple: true
+      - name: Install Sysinternals handle (diagnostic)
+        if: ${{ matrix.platform == 'windows' }}
+        shell: bash
+        run: |
+          exe=handle64.exe; [ "${{ matrix.arch }}" == "arm64" ] && exe=handle64a.exe
+          curl -sSfL -o handle.exe "https://live.sysinternals.com/$exe"
+          echo "HANDLE_EXE=$(cygpath -w "$PWD/handle.exe")" >> "$GITHUB_ENV"
       - name: Set spawn-helper file permissions
         if: ${{ matrix.platform == 'macos' }}
         # File permissions are not preserved by upload-artifact.

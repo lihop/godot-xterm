@@ -137,6 +137,17 @@ func process_handle_count() -> int:
 	return int(output[0].strip_edges())
 
 
+func handle_summary() -> String:
+	var exe := OS.get_environment("HANDLE_EXE")
+	if exe.is_empty():
+		return "(HANDLE_EXE not set)"
+	var output := []
+	OS.execute(
+		exe, ["-accepteula", "-nobanner", "-s", "-p", str(OS.get_process_id())], output, true
+	)
+	return "".join(output)
+
+
 # Polls instead of using wait_for_signal, which stalls the GUT run when the
 # emitting PTY is freed afterwards.
 func fork_and_wait_for_exit(pty: PTY, file: String, args: Array) -> void:
@@ -157,6 +168,7 @@ func test_fork_does_not_leak_handles():
 		pending("Windows only")
 		return
 	var runs := 30
+	gut.p("HANDLES BEFORE:\n" + handle_summary())
 	var before := process_handle_count()
 	for i in runs:
 		var pty := PTY.new()
@@ -166,6 +178,7 @@ func test_fork_does_not_leak_handles():
 		await wait_idle_frames(1)
 	await wait_seconds(1)
 	var growth := process_handle_count() - before
+	gut.p("HANDLES AFTER:\n" + handle_summary())
 	assert_lt(growth, runs / 2, "handles grew by %d over %d forks" % [growth, runs])
 
 
