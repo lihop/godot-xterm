@@ -435,6 +435,7 @@ void PTY::_close() {
     if (use_threads) {
         if (thread->is_started()) {
             stop_thread.set();
+            buffer_cleared->post();
             uv_async_send(&async_handle);
             thread->wait_to_finish();
         }

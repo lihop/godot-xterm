@@ -182,6 +182,20 @@ func test_repeated_resize_does_not_crash():
 	await wait_for_signal(subject.exited, 5)
 
 
+# The reader thread stops reading once 1 MiB of output is waiting to be
+# emitted, and freeing the PTY then has to wake it before joining it.
+func test_free_with_full_read_buffer_does_not_hang():
+	if OS.get_name() == "Windows":
+		pending("needs a command that outputs 1 MiB within a frame")
+		return
+	var pty := PTY.new()
+	add_child(pty)
+	assert_eq(pty.fork(shell(), shell_args(busy_script())), OK)
+	OS.delay_msec(2000)
+	pty.free()
+	assert_false(is_instance_valid(pty), "PTY was not freed")
+
+
 func test_resize_with_degenerate_sizes_does_not_crash():
 	subject.call("fork", shell(), shell_args(idle_script()))
 	await wait_idle_frames(2)
