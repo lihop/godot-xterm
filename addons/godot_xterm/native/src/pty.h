@@ -40,6 +40,7 @@ public:
     };
 
     PTY();
+    ~PTY();
 
     Status status = STATUS_CLOSED;
 

@@ -121,6 +121,20 @@ PTY::PTY() {
     _init_uv_handles();
 }
 
+PTY::~PTY() {
+    _close();
+
+    // _close() leaves a fresh loop and handles ready for the next fork. Release them.
+    uv_close((uv_handle_t*)&pipe, _close_cb);
+#ifdef _WIN32
+    uv_close((uv_handle_t*)&pipe_out, _close_cb);
+#endif
+    uv_close((uv_handle_t*)&async_handle, _close_cb);
+    while (uv_loop_close(&loop) == UV_EBUSY) {
+        uv_run(&loop, UV_RUN_NOWAIT);
+    }
+}
+
 void PTY::set_cols(const int num_cols) {
     if (cols != num_cols) {
         cols = num_cols;

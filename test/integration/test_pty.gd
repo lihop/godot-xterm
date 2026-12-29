@@ -126,6 +126,49 @@ func test_writes_from_main_thread_while_pty_thread_runs():
 	assert_true(true, "No crash after 500 concurrent main-thread writes")
 
 
+func process_handle_count() -> int:
+	var output := []
+	var err := OS.execute(
+		"powershell",
+		["-NoProfile", "-Command", "(Get-Process -Id %d).HandleCount" % OS.get_process_id()],
+		output
+	)
+	assert_eq(err, OK, "could not read the process handle count")
+	return int(output[0].strip_edges())
+
+
+# Polls instead of using wait_for_signal, which stalls the GUT run when the
+# emitting PTY is freed afterwards.
+func fork_and_wait_for_exit(pty: PTY, file: String, args: Array) -> void:
+	var exited := [false]
+	pty.exited.connect(func(_code, _signal): exited[0] = true)
+	assert_eq(pty.fork(file, args), OK)
+	var frames := 0
+	while not exited[0] and frames < 300:
+		await wait_idle_frames(1)
+		frames += 1
+	assert_true(exited[0], "child did not exit")
+
+
+# Each fork leaked the child's process and thread handles, its exit watcher
+# thread and the PTY's libuv loop.
+func test_fork_does_not_leak_handles():
+	if OS.get_name() != "Windows":
+		pending("Windows only")
+		return
+	var runs := 30
+	var before := process_handle_count()
+	for i in runs:
+		var pty := PTY.new()
+		add_child(pty)
+		await fork_and_wait_for_exit(pty, shell(), shell_args("exit 0"))
+		pty.free()
+		await wait_idle_frames(1)
+	await wait_seconds(1)
+	var growth := process_handle_count() - before
+	assert_lt(growth, runs / 2, "handles grew by %d over %d forks" % [growth, runs])
+
+
 class TestNoThreads:
 	extends PtyTest
 

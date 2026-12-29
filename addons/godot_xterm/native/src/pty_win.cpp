@@ -36,7 +36,7 @@ using namespace godot;
 
 HRESULT CreatePseudoConsoleAndPipes(COORD, HPCON*, int&, int&);
 HRESULT InitializeStartupInfoAttachedToPseudoConsole(STARTUPINFOEX*, HPCON);
-void setup_exit_callback(Callable, int64_t);
+void setup_exit_callback(Callable, HANDLE);
 
 struct DelBuf {
     int len;
@@ -126,6 +126,8 @@ Dictionary PTYWin::fork(
     // Initialize the necessary startup info struct
     STARTUPINFOEX startupInfo{};
     if (S_OK != InitializeStartupInfoAttachedToPseudoConsole(&startupInfo, hPC)) {
+        if (startupInfo.lpAttributeList)
+            free(startupInfo.lpAttributeList);
         result["error"] = ERR_UNCONFIGURED;
         return result;
     }
@@ -145,6 +147,9 @@ Dictionary PTYWin::fork(
             ? S_OK
             : GetLastError();
 
+    DeleteProcThreadAttributeList(startupInfo.lpAttributeList);
+    free(startupInfo.lpAttributeList);
+
     // Check if CreateProcess failed
     if (ret != S_OK) {
         DWORD error = (ret == E_UNEXPECTED) ? GetLastError() : static_cast<DWORD>(ret);
@@ -163,7 +168,8 @@ Dictionary PTYWin::fork(
 
     // Set up process exit callback.
     Callable cb = p_on_exit;
-    setup_exit_callback(cb, pi.dwProcessId);
+    CloseHandle(pi.hThread);
+    setup_exit_callback(cb, pi.hProcess);
     result["error"] = OK;
 
     return result;
@@ -401,45 +407,14 @@ HRESULT InitializeStartupInfoAttachedToPseudoConsole(STARTUPINFOEX* pStartupInfo
     return hr;
 }
 
-static void await_exit(Callable cb, int64_t pid) {
-    DWORD exit_code = 0;
-    int signal_code = 0;
-
-    HANDLE hProcess = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_INFORMATION, FALSE, static_cast<DWORD>(pid));
-    if (hProcess != NULL) {
-        WaitForSingleObject(hProcess, INFINITE);
-        GetExitCodeProcess(hProcess, &exit_code);
-        CloseHandle(hProcess);
-        cb.call_deferred(static_cast<int>(exit_code), signal_code);
-    } else {
-        // Get detailed error information
-        DWORD error = GetLastError();
-        godot::UtilityFunctions::printerr(
-                "Could not open process! PID: ", String::num_int64(pid), ", Error code: ", String::num_int64(error));
-
-        // Common error codes:
-        // ERROR_INVALID_PARAMETER (87): Invalid PID
-        // ERROR_ACCESS_DENIED (5): Insufficient permissions
-        // ERROR_NOT_FOUND (1168): Process does not exist or already exited
-
-        // Still call the callback to notify upper layers, even if we couldn't open the process
-        // Use -1 as exit code to indicate we couldn't retrieve the real exit status
-        cb.call_deferred(-1, 0);
-    }
-}
-
-static void on_exit(int exit_code, int signal_code, Callable cb, Thread* thread) {
-    cb.call(exit_code, signal_code);
-    thread->wait_to_finish();
-}
-
-void setup_exit_callback(Callable cb, int64_t pid) {
-    Thread* thread = memnew(Thread);
-
-    Callable exit_func = create_custom_callable_static_function_pointer(&on_exit).bind(cb, thread);
-    Callable thread_func = create_custom_callable_static_function_pointer(&await_exit).bind(exit_func, pid);
-
-    thread->start(thread_func);
+void setup_exit_callback(Callable cb, HANDLE process) {
+    std::thread([cb, process]() {
+        DWORD exit_code = 0;
+        WaitForSingleObject(process, INFINITE);
+        GetExitCodeProcess(process, &exit_code);
+        CloseHandle(process);
+        cb.call_deferred(static_cast<int>(exit_code), 0);
+    }).detach();
 }
 
 #endif
