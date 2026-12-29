@@ -145,7 +145,15 @@ func handle_summary() -> String:
 	OS.execute(
 		exe, ["-accepteula", "-nobanner", "-s", "-p", str(OS.get_process_id())], output, true
 	)
-	return "".join(output)
+	var listing := []
+	OS.execute(
+		exe, ["-accepteula", "-nobanner", "-a", "-p", str(OS.get_process_id())], listing, true
+	)
+	var processes := PackedStringArray()
+	for line in "".join(listing).split("\n"):
+		if line.contains(": Process"):
+			processes.append(line.strip_edges())
+	return "".join(output) + "Process handles:\n" + "\n".join(processes)
 
 
 # Polls instead of using wait_for_signal, which stalls the GUT run when the
