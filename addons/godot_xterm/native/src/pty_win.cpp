@@ -215,8 +215,23 @@ Dictionary PTYWin::open(
     return result;
 }
 
+// Undocumented layout behind HPCON (see https://github.com/Biswa96/XConPty).
+struct HPCON_INTERNAL {
+    HANDLE hSignal;
+    HANDLE hPtyReference;
+    HANDLE hConHostProcess;
+};
+
 void PTYWin::close(uint64_t hpc, int fd, int fd_out) {
+    HANDLE conhost = reinterpret_cast<HPCON_INTERNAL*>(hpc)->hConHostProcess;
+    DWORD conhost_pid = GetProcessId(conhost);
+
     ClosePseudoConsole(reinterpret_cast<HPCON>(hpc));
+
+    // Some Windows builds leave the console host's process handle open.
+    if (conhost_pid != 0 && GetProcessId(conhost) == conhost_pid)
+        CloseHandle(conhost);
+
     // Drain remaining data
     char drain_buf[4096];
     int bytes_read = 0;
