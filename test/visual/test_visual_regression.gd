@@ -28,6 +28,11 @@ func assert_match(reference: String):
 	var image = get_viewport().get_texture().get_image()
 	image.crop(TERMINAL_SIZE.x, TERMINAL_SIZE.y)
 	var reference_path = "res://test/visual/baseline/%s.png" % reference
+	var platform_path = (
+		"res://test/visual/baseline/%s.%s.png" % [reference, OS.get_name().to_lower()]
+	)
+	if FileAccess.file_exists(platform_path):
+		reference_path = platform_path
 
 	if UPDATE or not FileAccess.file_exists(reference_path):
 		image.save_png(reference_path)
@@ -62,7 +67,7 @@ class TestVisualRegression:
 		await wait_idle_frames(30)
 		assert_match("hollow_cursor")
 
-	func test_default_theme():
+	func write_color_chart():
 		# Print every background color.
 		for i in range(8):
 			subject.write("\u001b[4%dm " % i)  # Regular.
@@ -95,6 +100,24 @@ class TestVisualRegression:
 		subject.write("\u001b[3mL\u001b[0m")  # Italic.
 		subject.write("\u001b[1m\u001b[3mL\u001b[0m")  # Bold Italic.
 
+	func test_default_theme():
+		write_color_chart()
+		await wait_idle_frames(30)
+		assert_match("default_theme")
+
+	func test_default_theme_restored_after_theme_unset():
+		subject.theme = preload("res://themes/retro_green.tres")
+		await wait_idle_frames(5)
+		subject.theme = null
+		write_color_chart()
+		await wait_idle_frames(30)
+		assert_match("default_theme")
+
+	func test_default_theme_restored_after_theme_replaced():
+		subject.theme = preload("res://themes/retro_green.tres")
+		await wait_idle_frames(5)
+		subject.theme = Theme.new()
+		write_color_chart()
 		await wait_idle_frames(30)
 		assert_match("default_theme")
 
@@ -109,8 +132,6 @@ class TestVisualRegression:
 		assert_match("transparency")
 
 	func test_emoji():
-		if OS.get_name() == "Windows":
-			return pending("FIXME: Windows result does not match baseline, but seems more correct.")
 		subject.add_theme_font_override("normal_font", preload("res://themes/fonts/regular.tres"))
 		subject.write("👇😑😩👿👅🥺🙄😧😫😢\r\n")
 		subject.write("👾😠🥳😭👅😫🤩🙃👽😫\r\n")

@@ -292,7 +292,7 @@ jobs:
           path: docs/demo
 
   test:
-    name: Test (${{ matrix.platform }}, ${{ matrix.arch }}, ${{ matrix.godot-version }})
+    name: Test (${{ matrix.platform }}, ${{ matrix.arch }}, ${{ matrix.godot-version }}${{ matrix.suffix && format(', {0}', matrix.suffix) || '' }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
@@ -329,10 +329,6 @@ jobs:
             arch: x86_64
             os: ubuntu-22.04
             godot-version: "v4.4.1-stable"
-          - platform: macos
-            arch: universal
-            os: macos-15
-            godot-version: "v4.4.1-stable"
           - platform: windows
             arch: x86_64
             os: windows-2022
@@ -340,10 +336,6 @@ jobs:
           - platform: linux
             arch: x86_64
             os: ubuntu-22.04
-            godot-version: "v4.6.3-stable"
-          - platform: macos
-            arch: universal
-            os: macos-15
             godot-version: "v4.6.3-stable"
           - platform: windows
             arch: x86_64
@@ -361,6 +353,27 @@ jobs:
             arch: x86_64
             os: windows-2022
             godot-version: "v4.7.2-stable"
+          - platform: linux
+            arch: x86_32
+            os: ubuntu-22.04
+            godot-version: "v4.7.2-stable"
+          - platform: linux
+            arch: arm64
+            os: ubuntu-24.04-arm
+            godot-version: "v4.7.2-stable"
+          - platform: windows
+            arch: x86_32
+            os: windows-2022
+            godot-version: "v4.7.2-stable"
+          - platform: windows
+            arch: arm64
+            os: windows-11-arm
+            godot-version: "v4.7.2-stable"
+          - platform: macos
+            arch: universal
+            os: macos-15-intel
+            godot-version: "v4.7.2-stable"
+            suffix: intel
     steps:
       - uses: actions/checkout@v4
       - name: Setup Godot
@@ -372,7 +385,7 @@ jobs:
         if: ${{ matrix.platform == 'macos' }}
         run: |
           # Some macos runners have metal which means we can use vulkan, others don't.
-          if system_profiler SPDisplaysDataType | grep -q "Metal"; then
+          if [ "${{ matrix.suffix }}" != "intel" ] && system_profiler SPDisplaysDataType | grep -q "Metal"; then
             echo RENDERING_DRIVER=vulkan >> .env
             brew install molten-vk
           else
@@ -494,6 +507,11 @@ jobs:
           checkName: "Build (linux, x86_64, release) #${{ github.run_number }}"
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           timeoutSeconds: 1800
+      - name: Check the build succeeded
+        if: steps.wait-for-build.outputs.conclusion != 'success'
+        run: |
+          echo "::error::Required check finished with conclusion '${{ steps.wait-for-build.outputs.conclusion }}'."
+          exit 1
       - name: Install binary build artifacts
         uses: actions/download-artifact@v4
         with:

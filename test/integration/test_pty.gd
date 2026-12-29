@@ -1,0 +1,134 @@
+class_name PtyTest extends GodotXtermTest
+
+
+func get_described_class():
+	return PTY
+
+
+static func shell() -> String:
+	return "cmd.exe" if OS.get_name() == "Windows" else "sh"
+
+
+static func shell_args(script: String) -> Array:
+	return ["/c", script] if OS.get_name() == "Windows" else ["-c", script]
+
+
+# A command that keeps running and producing output until it is killed.
+static func busy_script() -> String:
+	if OS.get_name() == "Windows":
+		return "for /l %i in (0,0,1) do @echo x"
+	return "yes"
+
+
+# A command that stays alive without producing output until it is killed.
+static func idle_script() -> String:
+	if OS.get_name() == "Windows":
+		return "ping -n 100 127.0.0.1 > nul"
+	return "sleep 100"
+
+
+func fork_script(script: String) -> void:
+	subject.call_deferred("fork", shell(), shell_args(script))
+
+
+func test_fork_succeeds():
+	var err = subject.fork(shell())
+	assert_eq(err, OK)
+
+
+func test_fork_emits_data_received():
+	fork_script("echo hello")
+	await wait_for_signal(subject.data_received, 5)
+	assert_signal_emitted(subject, "data_received")
+
+
+func test_pty_terminal_connection_across_node_hierarchies():
+	var scene = add_child_autofree(preload("res://test/scenes/pty_and_terminal.tscn").instantiate())
+	await wait_idle_frames(1)
+
+	for layout_name in ["PTYChild", "PTYSiblingAbove", "PTYSiblingBelow"]:
+		var pty = scene.get_node(layout_name).find_child("PTY")
+		var terminal = scene.get_node(layout_name).find_child("Terminal")
+		assert_not_null(pty, "PTY should exist in layout " + layout_name)
+		assert_not_null(terminal, "Terminal should exist in layout " + layout_name)
+		var resolved_terminal = pty.get_node_or_null(pty.terminal_path)
+		assert_eq(
+			resolved_terminal,
+			terminal,
+			"PTY should resolve terminal_path to correct Terminal in layout " + layout_name
+		)
+
+
+func test_pty_terminal_size_sync_on_fork():
+	var scene = add_child_autofree(preload("res://test/scenes/pty_and_terminal.tscn").instantiate())
+	await wait_idle_frames(2)
+
+	var pty = scene.get_node("PTYChild").find_child("PTY")
+	var terminal = scene.get_node("PTYChild").find_child("Terminal")
+
+	pty.set_terminal_path(pty.terminal_path)
+	await wait_idle_frames(1)
+
+	assert_eq(
+		pty.cols, terminal.cols, "PTY cols should match Terminal cols after setting terminal_path"
+	)
+	assert_eq(
+		pty.rows, terminal.rows, "PTY rows should match Terminal rows after setting terminal_path"
+	)
+
+
+func test_emits_exited_signal_when_child_process_exits():
+	fork_script("exit 0")
+	await wait_for_signal(subject.exited, 5)
+	assert_signal_emitted(subject, "exited")
+
+
+func test_emits_exit_code_on_success():
+	fork_script("exit 0")
+	await wait_for_signal(subject.exited, 5)
+	assert_signal_emitted_with_parameters(subject, "exited", [0, 0])
+
+
+func test_emits_exit_code_on_failure():
+	fork_script("exit 1")
+	await wait_for_signal(subject.exited, 5)
+	assert_signal_emitted_with_parameters(subject, "exited", [1, 0])
+
+
+func test_emits_exited_on_kill():
+	subject.call("fork", shell(), shell_args(idle_script()))
+	await wait_idle_frames(1)
+	subject.call_deferred("kill", PTY.IPCSIGNAL_SIGKILL)
+	await wait_for_signal(subject.exited, 5)
+	assert_signal_emitted(subject, "exited")
+
+
+func test_fork_after_exit_succeeds():
+	fork_script("exit 0")
+	await wait_for_signal(subject.exited, 5)
+	var err = subject.fork(shell(), shell_args("echo refork-ok"))
+	assert_eq(err, OK)
+	await wait_for_signal(subject.data_received, 5)
+	assert_signal_emitted(subject, "data_received")
+
+
+# Regression test for #170: concurrent uv_loop access from the PTY thread and
+# the main thread aborted the process.
+func test_writes_from_main_thread_while_pty_thread_runs():
+	fork_script(busy_script())
+	await wait_idle_frames(2)
+	for i in 500:
+		subject.write("x")
+		if i % 100 == 0:
+			await wait_idle_frames(1)
+	subject.call_deferred("kill", PTY.IPCSIGNAL_SIGKILL)
+	await wait_for_signal(subject.exited, 5)
+	assert_true(true, "No crash after 500 concurrent main-thread writes")
+
+
+class TestNoThreads:
+	extends PtyTest
+
+	func before_each():
+		super.before_each()
+		subject.use_threads = false

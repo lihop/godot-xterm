@@ -206,6 +206,7 @@ private:
     void _handle_link(const Ref<InputEvent>& event);
 
     bool selecting = false;
+    bool selection_past_end = false;
     Vector2i selection_last_point;
     void _handle_selection(Ref<InputEventMouse> event);
 
