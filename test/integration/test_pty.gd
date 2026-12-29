@@ -217,7 +217,7 @@ func test_arguments_containing_spaces_are_passed_intact():
 		return
 	var script := ProjectSettings.globalize_path("user://xterm_args.ps1")
 	var file := FileAccess.open(script, FileAccess.WRITE)
-	file.store_string("Write-Output \"count=$($args.Count)\"\n")
+	file.store_string('Write-Output "count=$($args.Count)"\n')
 	file.close()
 	var output := await run_and_capture(
 		"powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "a b", "c"]
@@ -230,8 +230,8 @@ func test_cmd_command_string_with_quotes_is_passed_verbatim():
 	if OS.get_name() != "Windows":
 		pending("Windows only")
 		return
-	var output := await run_and_capture("cmd.exe", ["/c", "echo \"hi there\" & echo done"])
-	assert_string_contains(output, "\"hi there\"")
+	var output := await run_and_capture("cmd.exe", ["/c", 'echo "hi there" & echo done'])
+	assert_string_contains(output, '"hi there"')
 	assert_string_contains(output, "done")
 
 
