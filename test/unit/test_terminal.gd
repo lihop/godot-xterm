@@ -654,6 +654,17 @@ class TestMouseTracking:
 		await wait_process_frames(1)
 		assert_string_contains(_sent_string(), "\u001b[A")
 
+	func test_wheel_does_not_send_arrow_keys_when_alternate_scroll_is_disabled() -> void:
+		subject.write("\u001b[?1049h\u001b[?1007l")
+		await wait_process_frames(1)
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_WHEEL_UP
+		ev.pressed = true
+		ev.position = Vector2(10, 10)
+		subject._on_gui_input(ev)
+		await wait_process_frames(1)
+		assert_eq(_sent_string(), "")
+
 
 class TestKeyboardScrolling:
 	# Tests for scrolling the scrollback buffer with the keyboard.

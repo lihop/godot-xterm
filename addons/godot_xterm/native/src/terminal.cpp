@@ -1181,7 +1181,8 @@ void Terminal::_handle_mouse_wheel(Ref<InputEventMouseButton> event) {
         // The alternate screen has no scrollback; translate the wheel to
         // arrow keys so fullscreen applications can scroll (alternate
         // scroll mode).
-        if (tsm_screen_get_flags(screen) & TSM_SCREEN_ALTERNATE) {
+        if ((tsm_screen_get_flags(screen) & TSM_SCREEN_ALTERNATE) &&
+                (tsm_vte_get_flags(vte) & TSM_VTE_FLAG_ALTERNATE_SCROLL_MODE)) {
             uint32_t keysym = event->get_button_index() == MOUSE_BUTTON_WHEEL_UP
                     ? XKB_KEY_Up
                     : XKB_KEY_Down;
