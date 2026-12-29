@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed the child's process and thread handles leaking on every fork on Windows.
 - Fixed arguments containing spaces being split in two, and non-ASCII working directories and environment values failing, when forking on Windows.
 - Fixed mouse-drag selections ending at the wrong cell when the mouse events did not come from the live pointer (injected input or a terminal inside a SubViewport).
+- Fixed releasing the mouse after the selection was cleared emptying the clipboard when `copy_on_selection` is enabled.
 
 [i4]: https://github.com/lihop/godot-xterm/issues/4
 [i140]: https://github.com/lihop/godot-xterm/issues/140

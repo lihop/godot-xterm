@@ -1207,10 +1207,13 @@ void Terminal::_handle_selection(Ref<InputEventMouse> event) {
 
         if (!mb->is_pressed()) {
             if (copy_on_selection) {
+                String selection = copy_selection();
+                if (selection.is_empty())
+                    return;
 #if defined(__linux__)
-                DisplayServer::get_singleton()->clipboard_set_primary(copy_selection());
+                DisplayServer::get_singleton()->clipboard_set_primary(selection);
 #else
-                DisplayServer::get_singleton()->clipboard_set(copy_selection());
+                DisplayServer::get_singleton()->clipboard_set(selection);
 #endif
             }
         } else {
