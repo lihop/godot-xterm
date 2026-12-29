@@ -666,6 +666,30 @@ class TestMouseTracking:
 		assert_eq(_sent_string(), "")
 
 
+class TestMouseSelection:
+	extends TerminalTest
+
+	func _motion(cell: Vector2i) -> void:
+		var ev := InputEventMouseMotion.new()
+		ev.button_mask = MOUSE_BUTTON_MASK_LEFT
+		ev.position = Vector2(cell) * subject.get_cell_size() + subject.get_cell_size() / 2.0
+		subject._on_gui_input(ev)
+
+	func _drag(from: Vector2i, to: Vector2i) -> void:
+		_motion(from)
+		_motion(to)
+
+	func test_drag_selects_cells_left_to_right() -> void:
+		subject.write("row 0\r\n0123456789")
+		_drag(Vector2i(1, 1), Vector2i(4, 1))
+		assert_eq(subject.copy_selection(), "1234")
+
+	func test_drag_selects_cells_right_to_left() -> void:
+		subject.write("row 0\r\n0123456789")
+		_drag(Vector2i(4, 1), Vector2i(1, 1))
+		assert_eq(subject.copy_selection(), "1234")
+
+
 class TestKeyboardScrolling:
 	# Tests for scrolling the scrollback buffer with the keyboard.
 	# See: https://github.com/lihop/godot-xterm/issues/140

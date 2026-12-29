@@ -1233,7 +1233,7 @@ void Terminal::_handle_selection(Ref<InputEventMouse> event) {
                 tsm_screen_selection_start(screen, selection_last_point.x, selection_last_point.y);
                 queue_redraw();
             } else {
-                Vector2i target = get_local_mouse_position() / cell_size;
+                Vector2i target = event->get_position() / cell_size;
                 if (selection_last_point != target) {
                     selection_last_point = target;
                     tsm_screen_selection_target(screen, target.x, target.y);
