@@ -169,6 +169,37 @@ func test_fork_does_not_leak_handles():
 	assert_lt(growth, runs / 2, "handles grew by %d over %d forks" % [growth, runs])
 
 
+# Repeated resizing used to crash the terminal on Windows (TODO(ast)).
+func test_repeated_resize_does_not_crash():
+	subject.call("fork", shell(), shell_args(busy_script()))
+	await wait_idle_frames(2)
+	for i in 300:
+		subject.resize(20 + i % 120, 5 + i % 40)
+		if i % 50 == 0:
+			await wait_idle_frames(1)
+	assert_eq(subject.cols, 20 + 299 % 120)
+	subject.call_deferred("kill", PTY.IPCSIGNAL_SIGKILL)
+	await wait_for_signal(subject.exited, 5)
+
+
+func test_resize_with_degenerate_sizes_does_not_crash():
+	subject.call("fork", shell(), shell_args(idle_script()))
+	await wait_idle_frames(2)
+	for size in [Vector2i(1, 1), Vector2i(0, 0), Vector2i(1000, 1000), Vector2i(80, 24)]:
+		subject.resize(size.x, size.y)
+	subject.call_deferred("kill", PTY.IPCSIGNAL_SIGKILL)
+	await wait_for_signal(subject.exited, 5)
+	assert_signal_emitted(subject, "exited")
+
+
+func test_resize_after_exit_does_not_crash():
+	fork_script("exit 0")
+	await wait_for_signal(subject.exited, 5)
+	for i in 50:
+		subject.resize(30 + i, 10 + i)
+	assert_true(true, "No crash resizing after the child exited")
+
+
 class TestNoThreads:
 	extends PtyTest
 
