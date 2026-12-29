@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed box-drawing and line-drawing characters causing rendering artifacts in neighbouring cells.
 - Fixed Shift+Tab moving editor focus out of the terminal instead of being sent to the shell.
 - [#147][i147] Fixed EBUSY error when reusing a PTY node for multiple forks. Thanks to [@Laurence-042](https://github.com/Laurence-042) and [@AlexanderTreml](https://github.com/AlexanderTreml) for the fixes.
+- Fixed child processes on Windows inheriting redirected stdio from the host process instead of using the pseudoterminal.
+- Fixed Alt+arrow key combinations sending the wrong escape sequences.
+- Fixed `Terminal.select` allowing selections outside the screen and dropping the final newline.
+- Fixed incorrect cell widths for some emoji.
 
 [i4]: https://github.com/lihop/godot-xterm/issues/4
 [i140]: https://github.com/lihop/godot-xterm/issues/140
