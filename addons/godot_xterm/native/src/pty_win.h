@@ -31,9 +31,6 @@ public:
             const int& p_cols,
             const int& p_rows);
 
-    static void close(
-            uint64_t hpc,
-            int fd,
-            int fd_out);
+    static void close(uint64_t hpc);
 };
 } // namespace godot

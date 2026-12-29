@@ -483,7 +483,7 @@ void PTY::_close() {
         kill(IPCSIGNAL_SIGHUP);
 #elif defined(_WIN32)
     if (hpc > 0) {
-        PTYWin::close(hpc, fd, fd_out);
+        PTYWin::close(hpc);
     }
     fd_out = -1;
     hpc = -1;

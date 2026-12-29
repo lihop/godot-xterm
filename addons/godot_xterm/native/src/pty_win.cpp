@@ -222,7 +222,7 @@ struct HPCON_INTERNAL {
     HANDLE hConHostProcess;
 };
 
-void PTYWin::close(uint64_t hpc, int fd, int fd_out) {
+void PTYWin::close(uint64_t hpc) {
     HANDLE conhost = reinterpret_cast<HPCON_INTERNAL*>(hpc)->hConHostProcess;
     DWORD conhost_pid = GetProcessId(conhost);
 
@@ -231,23 +231,6 @@ void PTYWin::close(uint64_t hpc, int fd, int fd_out) {
     // Some Windows builds leave the console host's process handle open.
     if (conhost_pid != 0 && GetProcessId(conhost) == conhost_pid)
         CloseHandle(conhost);
-
-    // Drain remaining data
-    char drain_buf[4096];
-    int bytes_read = 0;
-
-    // Check if fd is valid before reading
-    if (fd >= 0) {
-        do {
-            bytes_read = read(fd, drain_buf, sizeof(drain_buf));
-        } while (bytes_read > 0);
-    }
-
-    // Optionally close file descriptors if they are valid
-    if (fd >= 0)
-        _close(fd);
-    if (fd_out >= 0)
-        _close(fd_out);
 }
 
 // TODO(ast) repeatedly resizing sometimes crashes the terminal
