@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed the child's process and thread handles, and the console host's process handle, leaking on every fork on Windows.
 - Fixed arguments containing spaces being split in two, and non-ASCII working directories and environment values failing, when forking on Windows.
 - Fixed freeing a PTY hanging forever when its child had written more than 1 MiB of output that had not yet been emitted.
+- Fixed freeing a PTY on Windows reading from and closing file descriptors that had already been closed, which could hang or close another file.
 
 [i4]: https://github.com/lihop/godot-xterm/issues/4
 [i140]: https://github.com/lihop/godot-xterm/issues/140
