@@ -200,6 +200,61 @@ func test_resize_after_exit_does_not_crash():
 	assert_true(true, "No crash resizing after the child exited")
 
 
+# Forks and returns everything the child printed, with escape sequences removed.
+func run_and_capture(file: String, args: Array, cwd := ".") -> String:
+	var output := [""]
+	subject.data_received.connect(func(data): output[0] += data.get_string_from_utf8())
+	assert_eq(subject.fork(file, args, cwd), OK)
+	await wait_for_signal(subject.exited, 10)
+	await wait_idle_frames(2)
+	var plain := RegEx.create_from_string("\u001b\\[[0-9;?]*[A-Za-z]")
+	return plain.sub(output[0], "", true)
+
+
+func test_arguments_containing_spaces_are_passed_intact():
+	if OS.get_name() != "Windows":
+		pending("Windows only")
+		return
+	var script := ProjectSettings.globalize_path("user://xterm_args.ps1")
+	var file := FileAccess.open(script, FileAccess.WRITE)
+	file.store_string("Write-Output \"count=$($args.Count)\"\n")
+	file.close()
+	var output := await run_and_capture(
+		"powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "a b", "c"]
+	)
+	DirAccess.remove_absolute(script)
+	assert_string_contains(output, "count=2")
+
+
+func test_cmd_command_string_with_quotes_is_passed_verbatim():
+	if OS.get_name() != "Windows":
+		pending("Windows only")
+		return
+	var output := await run_and_capture("cmd.exe", ["/c", "echo \"hi there\" & echo done"])
+	assert_string_contains(output, "\"hi there\"")
+	assert_string_contains(output, "done")
+
+
+func test_non_ascii_cwd():
+	if OS.get_name() != "Windows":
+		pending("Windows only")
+		return
+	var dir := ProjectSettings.globalize_path("user://xterm_\u00e9\u65e5\u672c")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var output := await run_and_capture("cmd.exe", ["/c", "cd"], dir)
+	DirAccess.remove_absolute(dir)
+	assert_string_contains(output, "xterm_\u00e9\u65e5\u672c")
+
+
+func test_non_ascii_environment_value():
+	if OS.get_name() != "Windows":
+		pending("Windows only")
+		return
+	subject.env["XTERM_TEST"] = "h\u00e9llo\u65e5\u672c"
+	var output := await run_and_capture("cmd.exe", ["/c", "echo", "%XTERM_TEST%"])
+	assert_string_contains(output, "h\u00e9llo\u65e5\u672c")
+
+
 class TestNoThreads:
 	extends PtyTest
 

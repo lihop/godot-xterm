@@ -35,7 +35,7 @@
 using namespace godot;
 
 HRESULT CreatePseudoConsoleAndPipes(COORD, HPCON*, int&, int&);
-HRESULT InitializeStartupInfoAttachedToPseudoConsole(STARTUPINFOEX*, HPCON);
+HRESULT InitializeStartupInfoAttachedToPseudoConsole(STARTUPINFOEXW*, HPCON);
 void setup_exit_callback(Callable, HANDLE);
 
 struct DelBuf {
@@ -51,6 +51,40 @@ struct DelBuf {
     }
 };
 
+static std::wstring to_wide(const String& s) {
+    Char16String utf16 = s.utf16();
+    return std::wstring(reinterpret_cast<const wchar_t*>(utf16.get_data()));
+}
+
+static bool is_cmd_exe(const String& file) {
+    String name = file.get_file().to_lower();
+    return name == "cmd" || name == "cmd.exe";
+}
+
+// Quotes an argument so that CommandLineToArgvW parses it back to the original.
+static void append_quoted(std::wstring& cmd, const std::wstring& arg) {
+    if (!arg.empty() && arg.find_first_of(L" \t\n\v\"") == std::wstring::npos) {
+        cmd += arg;
+        return;
+    }
+    cmd += L'"';
+    size_t backslashes = 0;
+    for (wchar_t c : arg) {
+        if (c == L'\\') {
+            backslashes++;
+            continue;
+        }
+        if (c == L'"')
+            cmd.append(backslashes * 2 + 1, L'\\');
+        else
+            cmd.append(backslashes, L'\\');
+        backslashes = 0;
+        cmd += c;
+    }
+    cmd.append(backslashes * 2, L'\\');
+    cmd += L'"';
+}
+
 Dictionary PTYWin::fork(
         const String& p_file,
         const PackedStringArray& p_args,
@@ -65,32 +99,15 @@ Dictionary PTYWin::fork(
         const Callable& p_on_exit) {
     Dictionary result;
 
-    // file
-    std::string file = p_file.utf8().get_data();
-
-    // args
-    PackedStringArray argv_ = p_args;
-
-    // env block (see: https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessa)
-    PackedStringArray env_ = p_env;
-    int envc = env_.size();
-    // Calculate total size needed
-    size_t total_size = 1; // 1 for the block null terminator
-    for (int i = 0; i < envc; i++) {
-        std::string pair = env_[i].utf8().get_data();
-        total_size += pair.size() + 1; // +1 for string null terminator
+    // env block (see: https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw)
+    std::wstring env_block;
+    for (int i = 0; i < p_env.size(); i++) {
+        env_block += to_wide(p_env[i]);
+        env_block += L'\0';
     }
-    std::unique_ptr<char[]> env_block(new char[total_size]);
-    size_t offset = 0;
-    for (int i = 0; i < envc; i++) {
-        std::string pair = env_[i].utf8().get_data();
-        memcpy(env_block.get() + offset, pair.c_str(), pair.size() + 1); // +1 for string null terminator
-        offset += pair.size() + 1;
-    }
-    env_block.get()[offset++] = '\0'; // block null terminator
-    char* env = env_block.get();
+    env_block += L'\0';
 
-    std::string cwd_ = p_cwd.utf8().get_data();
+    std::wstring cwd_ = to_wide(p_cwd);
 
     // Determine required size of Pseudo Console
     COORD winp{};
@@ -103,12 +120,21 @@ Dictionary PTYWin::fork(
     std::string helper_path = p_helper_path.utf8().get_data();
 
     // Aggregate file and args into command string
-    std::string cmd = file;
-    for (int i = 0; i < argv_.size(); i++) {
-        cmd += " ";
-        cmd += argv_[i].utf8().get_data();
+    std::wstring cmd;
+    append_quoted(cmd, to_wide(p_file));
+    bool raw = false;
+    for (int i = 0; i < p_args.size(); i++) {
+        cmd += L' ';
+        std::wstring arg = to_wide(p_args[i]);
+        // cmd.exe does not parse what follows /c or /k like other programs do.
+        if (raw)
+            cmd += arg;
+        else
+            append_quoted(cmd, arg);
+        if (is_cmd_exe(p_file) && (arg == L"/c" || arg == L"/C" || arg == L"/k" || arg == L"/K"))
+            raw = true;
     }
-    LPSTR lpcmd = const_cast<char*>(cmd.c_str());
+    LPWSTR lpcmd = cmd.data();
 
     HRESULT ret{ E_UNEXPECTED };
     HPCON hPC{ INVALID_HANDLE_VALUE };
@@ -124,7 +150,7 @@ Dictionary PTYWin::fork(
     }
 
     // Initialize the necessary startup info struct
-    STARTUPINFOEX startupInfo{};
+    STARTUPINFOEXW startupInfo{};
     if (S_OK != InitializeStartupInfoAttachedToPseudoConsole(&startupInfo, hPC)) {
         if (startupInfo.lpAttributeList)
             free(startupInfo.lpAttributeList);
@@ -133,15 +159,15 @@ Dictionary PTYWin::fork(
     }
 
     PROCESS_INFORMATION pi{};
-    ret = CreateProcess(
+    ret = CreateProcessW(
                   NULL, // No module name - use Command Line
                   lpcmd, // Command Line
                   NULL, // Process handle not inheritable
                   NULL, // Thread handle not inheritable
                   FALSE, // Inherit handles
-                  EXTENDED_STARTUPINFO_PRESENT, // Creation flags
-                  env,
-                  cwd_.c_str(),
+                  EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT, // Creation flags
+                  env_block.data(),
+                  cwd_.empty() ? NULL : cwd_.c_str(),
                   &startupInfo.StartupInfo, // Pointer to STARTUPINFO
                   &pi) // Pointer to PROCESS_INFORMATION
             ? S_OK
@@ -154,7 +180,7 @@ Dictionary PTYWin::fork(
     if (ret != S_OK) {
         DWORD error = (ret == E_UNEXPECTED) ? GetLastError() : static_cast<DWORD>(ret);
         godot::UtilityFunctions::printerr(
-                "CreateProcess failed! Command: ", String(lpcmd), ", Error code: ", String::num_int64(error), ", CWD: ", String(cwd_.c_str()));
+                "CreateProcess failed! Command: ", p_file, ", Error code: ", String::num_int64(error), ", CWD: ", p_cwd);
         result["error"] = ERR_CANT_FORK;
         return result;
     }
@@ -364,13 +390,13 @@ cleanup:
  * **/
 // Initializes the specified startup info struct with the required properties and
 // updates its thread attribute list with the specified ConPTY handle
-HRESULT InitializeStartupInfoAttachedToPseudoConsole(STARTUPINFOEX* pStartupInfo, HPCON hPC) {
+HRESULT InitializeStartupInfoAttachedToPseudoConsole(STARTUPINFOEXW* pStartupInfo, HPCON hPC) {
     HRESULT hr{ E_UNEXPECTED };
 
     if (pStartupInfo) {
         SIZE_T attrListSize{};
 
-        pStartupInfo->StartupInfo.cb = sizeof(STARTUPINFOEX);
+        pStartupInfo->StartupInfo.cb = sizeof(STARTUPINFOEXW);
 
         // Do not let the child pick up this process's standard handles. If they are redirected
         // (a file, a pipe, CI logging) the child would otherwise write there instead of to the
