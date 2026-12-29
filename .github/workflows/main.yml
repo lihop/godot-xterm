@@ -385,7 +385,7 @@ jobs:
         if: ${{ matrix.platform == 'macos' }}
         run: |
           # Some macos runners have metal which means we can use vulkan, others don't.
-          if system_profiler SPDisplaysDataType | grep -q "Metal"; then
+          if [ "${{ matrix.suffix }}" != "intel" ] && system_profiler SPDisplaysDataType | grep -q "Metal"; then
             echo RENDERING_DRIVER=vulkan >> .env
             brew install molten-vk
           else
