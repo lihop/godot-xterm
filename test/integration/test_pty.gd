@@ -255,6 +255,33 @@ func test_non_ascii_environment_value():
 	assert_string_contains(output, "h\u00e9llo\u65e5\u672c")
 
 
+func proc_entry_count(kind: String) -> int:
+	var output := []
+	OS.execute("sh", ["-c", "ls /proc/%d/%s | wc -l" % [OS.get_process_id(), kind]], output)
+	return int(output[0].strip_edges())
+
+
+# Each PTY used to leave a libuv loop (an epoll and an eventfd descriptor) behind.
+func test_fork_does_not_leak_descriptors():
+	if OS.get_name() == "Windows" or not DirAccess.dir_exists_absolute("/proc/self/fd"):
+		pending("Needs /proc")
+		return
+	var runs := 30
+	var fds_before := proc_entry_count("fd")
+	var threads_before := proc_entry_count("task")
+	for i in runs:
+		var pty := PTY.new()
+		add_child(pty)
+		await fork_and_wait_for_exit(pty, "sh", ["-c", "exit 0"])
+		pty.free()
+		await wait_idle_frames(1)
+	await wait_seconds(1)
+	var fd_growth := proc_entry_count("fd") - fds_before
+	var thread_growth := proc_entry_count("task") - threads_before
+	assert_lt(fd_growth, runs / 2, "descriptors grew by %d over %d forks" % [fd_growth, runs])
+	assert_lt(thread_growth, runs / 2, "threads grew by %d over %d forks" % [thread_growth, runs])
+
+
 class TestNoThreads:
 	extends PtyTest
 
