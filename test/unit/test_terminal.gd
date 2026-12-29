@@ -690,6 +690,68 @@ class TestMouseSelection:
 		assert_eq(subject.copy_selection(), "1234")
 
 
+class TestSelectionUnderOutput:
+	extends TerminalTest
+
+	func _release() -> void:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = MOUSE_BUTTON_LEFT
+		ev.pressed = false
+		subject._on_gui_input(ev)
+
+	func _motion(cell: Vector2i) -> void:
+		var ev := InputEventMouseMotion.new()
+		ev.button_mask = MOUSE_BUTTON_MASK_LEFT
+		ev.position = Vector2(cell) * subject.get_cell_size() + subject.get_cell_size() / 2.0
+		subject._on_gui_input(ev)
+
+	func _fill_rows(prefix: String) -> void:
+		for i in range(subject.get_rows()):
+			subject.write("\u001b[%d;1H%s%02d" % [i + 1, prefix, i])
+
+	func test_overwriting_the_selection_clears_it() -> void:
+		subject.write("\u001b[?1049h")
+		_fill_rows("ROW")
+		subject.select(2, 0, 2, 5)
+		subject.write("\u001b[3;1HNEW02")
+		assert_eq(subject.copy_selection(), "")
+
+	func test_rewriting_identical_text_clears_the_selection() -> void:
+		subject.write("\u001b[?1049h")
+		_fill_rows("ROW")
+		subject.select(2, 0, 2, 5)
+		subject.write("\u001b[3;1HROW02")
+		assert_eq(subject.copy_selection(), "")
+
+	func test_writing_elsewhere_keeps_the_selection() -> void:
+		subject.write("\u001b[?1049h")
+		_fill_rows("ROW")
+		subject.select(2, 0, 2, 5)
+		subject.write("\u001b[5;1HNEW04")
+		assert_eq(subject.copy_selection(), "ROW02")
+
+	func test_selection_scrolled_off_the_alternate_screen_is_cleared() -> void:
+		subject.write("\u001b[?1049h")
+		_fill_rows("ROW")
+		subject.select(0, 0, 0, 5)
+		subject.write("\u001b[1S\u001b[%d;1HBOTTOM" % subject.get_rows())
+		assert_eq(subject.copy_selection(), "")
+
+	func test_selection_scrolled_into_scrollback_is_kept() -> void:
+		_fill_rows("ROW")
+		subject.select(0, 0, 0, 5)
+		subject.write("\r\n".repeat(subject.get_rows()))
+		assert_eq(subject.copy_selection(), "ROW00")
+
+	func test_output_during_a_drag_keeps_the_selected_text() -> void:
+		_fill_rows("ROW")
+		_motion(Vector2i(0, 2))
+		_motion(Vector2i(4, 3))
+		subject.write("\r\nMORE".repeat(3))
+		_release()
+		assert_eq(subject.copy_selection(), "ROW02\nROW03")
+
+
 class TestKeyboardScrolling:
 	# Tests for scrolling the scrollback buffer with the keyboard.
 	# See: https://github.com/lihop/godot-xterm/issues/140

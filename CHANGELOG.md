@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed each PTY leaking its libuv loop (six file descriptors on Linux), which could exhaust descriptors in applications that create and free many PTYs.
 - Fixed the child's process and thread handles leaking on every fork on Windows.
 - Fixed arguments containing spaces being split in two, and non-ASCII working directories and environment values failing, when forking on Windows.
+- Fixed a selection staying highlighted after the program overwrote the selected text, for example when a fullscreen application redraws after scrolling. The selection is now cleared, as in most terminals.
 - Fixed mouse-drag selections ending at the wrong cell when the mouse events did not come from the live pointer (injected input or a terminal inside a SubViewport).
 - Fixed releasing the mouse after the selection was cleared emptying the clipboard when `copy_on_selection` is enabled.
 
