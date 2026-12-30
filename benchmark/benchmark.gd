@@ -8,6 +8,7 @@ class Results:
 
 
 var terminal_exit_code := -1
+var _started := false
 
 
 func _ready():
@@ -25,11 +26,17 @@ func _ready():
 	RenderingServer.viewport_set_measure_render_time(get_tree().root.get_viewport_rid(), true)
 
 	var results := Results.new()
-	var begin_time := Time.get_ticks_usec()
 	var frames_captured := 0
 
+	get_tree().create_timer(timeout).timeout.connect(
+		func():
+			if not _started:
+				_quit_with_error("Benchmark took longer than %ss to start" % timeout)
+	)
 	$Terminal.run_benchmark(benchmark)
 	await $Terminal.started
+	_started = true
+	var begin_time := Time.get_ticks_usec()
 
 	while terminal_exit_code == -1:
 		await get_tree().process_frame

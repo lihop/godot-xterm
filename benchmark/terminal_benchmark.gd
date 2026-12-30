@@ -4,6 +4,7 @@ signal started
 signal exited(exit_code: int)
 
 var vtebench_dir := ProjectSettings.globalize_path("res://benchmark/vtebench")
+var _last_byte := -1
 
 
 func _ready():
@@ -26,6 +27,10 @@ func _on_exit(exit_code, _signal):
 
 func _on_pty_data_received(data: PackedByteArray):
 	# Listen for the reset sequence (\x1bc), to determine that the benchmark has started.
-	if data.slice(0, 2) == PackedByteArray([27, 99]):
-		$PTY.disconnect("data_received", _on_pty_data_received)
-		started.emit()
+	# It can arrive after other output in the same chunk, or split across two chunks.
+	for byte in data:
+		if _last_byte == 27 and byte == 99:
+			$PTY.disconnect("data_received", _on_pty_data_received)
+			started.emit()
+			return
+		_last_byte = byte
