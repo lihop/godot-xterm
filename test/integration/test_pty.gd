@@ -215,11 +215,12 @@ func test_resize_after_exit_does_not_crash():
 
 
 # Forks and returns everything the child printed, with escape sequences removed.
-func run_and_capture(file: String, args: Array, cwd := ".") -> String:
+func run_and_capture(file: String, args: Array, cwd := ".", exit_timeout := 10) -> String:
 	var output := [""]
 	subject.data_received.connect(func(data): output[0] += data.get_string_from_utf8())
 	assert_eq(subject.fork(file, args, cwd), OK)
-	await wait_for_signal(subject.exited, 10)
+	await wait_for_signal(subject.exited, exit_timeout)
+	assert_signal_emitted(subject, "exited", "%s did not exit within %d s" % [file, exit_timeout])
 	await wait_idle_frames(2)
 	var plain := RegEx.create_from_string("\u001b\\[[0-9;?]*[A-Za-z]")
 	return plain.sub(output[0], "", true)
@@ -233,8 +234,12 @@ func test_arguments_containing_spaces_are_passed_intact():
 	var file := FileAccess.open(script, FileAccess.WRITE)
 	file.store_string('Write-Output "count=$($args.Count)"\n')
 	file.close()
+	# Windows PowerShell can take over 20 s to start on some CI runners.
 	var output := await run_and_capture(
-		"powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "a b", "c"]
+		"powershell",
+		["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "a b", "c"],
+		".",
+		60
 	)
 	DirAccess.remove_absolute(script)
 	assert_string_contains(output, "count=2")
