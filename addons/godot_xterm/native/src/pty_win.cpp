@@ -277,7 +277,7 @@ HRESULT CreatePseudoConsoleAndPipes(COORD size, HPCON* phPC, int& pFd, int& pFd_
 
     hPipeIn = CreateNamedPipeW(
             pipe_name_in,
-            PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
+            PIPE_ACCESS_DUPLEX,
             PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
             1, // Max instances
             4096,
@@ -293,7 +293,7 @@ HRESULT CreatePseudoConsoleAndPipes(COORD size, HPCON* phPC, int& pFd, int& pFd_
 
     hPipeOut = CreateNamedPipeW(
             pipe_name_out,
-            PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED,
+            PIPE_ACCESS_DUPLEX,
             PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT,
             1,
             4096,
