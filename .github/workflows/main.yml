@@ -62,7 +62,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [web, macos, windows]
+        platform: [windows]
         target: [release, debug]
         arch: [wasm32, universal, x86_64, x86_32, arm64]
         include:
@@ -298,7 +298,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [linux, macos, windows]
+        platform: [windows]
         arch: [x86_64, x86_32, universal, arm64]
         godot-version: ["v4.3-stable", "v4.5.1-stable"]
         exclude:
@@ -325,41 +325,17 @@ jobs:
           - platform: windows
             arch: arm64
             os: windows-11-arm
-          - platform: linux
-            arch: x86_64
-            os: ubuntu-22.04
-            godot-version: "v4.4.1-stable"
           - platform: windows
             arch: x86_64
             os: windows-2022
             godot-version: "v4.4.1-stable"
-          - platform: linux
-            arch: x86_64
-            os: ubuntu-22.04
-            godot-version: "v4.6.3-stable"
           - platform: windows
             arch: x86_64
             os: windows-2022
             godot-version: "v4.6.3-stable"
-          - platform: linux
-            arch: x86_64
-            os: ubuntu-22.04
-            godot-version: "v4.7.2-stable"
-          - platform: macos
-            arch: universal
-            os: macos-15
-            godot-version: "v4.7.2-stable"
           - platform: windows
             arch: x86_64
             os: windows-2022
-            godot-version: "v4.7.2-stable"
-          - platform: linux
-            arch: x86_32
-            os: ubuntu-22.04
-            godot-version: "v4.7.2-stable"
-          - platform: linux
-            arch: arm64
-            os: ubuntu-24.04-arm
             godot-version: "v4.7.2-stable"
           - platform: windows
             arch: x86_32
@@ -369,11 +345,6 @@ jobs:
             arch: arm64
             os: windows-11-arm
             godot-version: "v4.7.2-stable"
-          - platform: macos
-            arch: universal
-            os: macos-15-intel
-            godot-version: "v4.7.2-stable"
-            suffix: intel
     steps:
       - uses: actions/checkout@v4
       - name: Setup Godot

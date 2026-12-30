@@ -9,6 +9,9 @@
 #include <godot_cpp/classes/semaphore.hpp>
 #include <godot_cpp/classes/thread.hpp>
 #include <godot_cpp/core/mutex_lock.hpp>
+#ifndef _WIN32
+#define DIAG(...) do {} while (0)
+#endif
 #include <uv.h>
 
 #if (defined(__linux__) || defined(__APPLE__)) && !defined(_PTY_DISABLED)
@@ -18,6 +21,8 @@
 #elif defined(_WIN32) && !defined(_PTY_DISABLED)
 #include "pty_win.h"
 #include <io.h>
+#include <cstdio>
+#define DIAG(fmt, ...) do { fprintf(stderr, "[diag %llu %p] " fmt "\n", (unsigned long long)GetTickCount64(), (void*)this, ##__VA_ARGS__); fflush(stderr); } while (0)
 #endif
 
 // Require buffer to be flushed after reaching this size.
@@ -122,7 +127,9 @@ PTY::PTY() {
 }
 
 PTY::~PTY() {
+    DIAG("~PTY enter");
     _close();
+    DIAG("~PTY after _close");
 
     // _close() leaves a fresh loop and handles ready for the next fork. Release them.
     uv_close((uv_handle_t*)&pipe, _close_cb);
@@ -133,6 +140,7 @@ PTY::~PTY() {
     while (uv_loop_close(&loop) == UV_EBUSY) {
         uv_run(&loop, UV_RUN_NOWAIT);
     }
+    DIAG("~PTY done");
 }
 
 void PTY::set_cols(const int num_cols) {
@@ -222,8 +230,10 @@ int PTY::get_pid() const {
 }
 
 Error PTY::fork(const String& file, const PackedStringArray& args, const String& cwd, const int p_cols, const int p_rows) {
+    DIAG("fork enter");
     // Ensure previous resources are cleaned up before forking again
     _close();
+    DIAG("fork after _close");
 
     String fork_file = _get_fork_file(file);
     Dictionary fork_env = _get_fork_env();
@@ -239,6 +249,7 @@ Error PTY::fork(const String& file, const PackedStringArray& args, const String&
 
 #if defined(_WIN32)
     String helper_path = ProjectSettings::get_singleton()->globalize_path("res://addons/godot_xterm/lib/spawn-helper");
+    DIAG("PTYWin::fork enter");
     result = PTYWin::fork(fork_file, args, _parse_env(fork_env), cwd, p_cols, p_rows, -1, -1, true, helper_path, Callable(this, "_on_exit"));
 #endif
 
@@ -268,6 +279,7 @@ Error PTY::fork(const String& file, const PackedStringArray& args, const String&
         thread->start(callable_mp(this, &PTY::_thread_func));
     }
 
+    DIAG("fork done fd=%d pid=%d threads=%d", fd, pid, (int)use_threads);
     set_process_internal(true);
     return OK;
 }
@@ -313,6 +325,7 @@ void PTY::resize(const int p_cols, const int p_rows) {
 #if defined(_WIN32)
     if (fd > -1) {
         PTYWin::resize(hpc, cols, rows);
+        DIAG("resize returned %dx%d", cols, rows);
     }
 #endif
 }
@@ -378,6 +391,7 @@ void PTY::_notification(int p_what) {
             break;
         }
         case NOTIFICATION_EXIT_TREE:
+            DIAG("EXIT_TREE");
             _close();
             break;
     }
@@ -431,13 +445,16 @@ void PTY::_close() {
     }
     handles_need_cleanup = false;
     status = STATUS_CLOSED;
+    DIAG("_close enter threads=%d started=%d", (int)use_threads, (int)thread->is_started());
 
     if (use_threads) {
         if (thread->is_started()) {
             stop_thread.set();
             buffer_cleared->post();
             uv_async_send(&async_handle);
+            DIAG("_close joining");
             thread->wait_to_finish();
+            DIAG("_close joined");
         }
     }
 
@@ -459,10 +476,15 @@ void PTY::_close() {
         uv_close((uv_handle_t*)&async_handle, _close_cb);
     }
 
+    DIAG("_close draining");
     // Attempt to close loop. Drain loop first if busy.
+    unsigned long long drain_iterations = 0;
     while (uv_loop_close(&loop) == UV_EBUSY) {
         uv_run(&loop, UV_RUN_NOWAIT);
+        if (++drain_iterations % 10000000 == 0)
+            DIAG("_close still draining %llu", drain_iterations);
     }
+    DIAG("_close drained after %llu", drain_iterations);
 
     {
         MutexLock buffer_lock(*buffer_write_mutex.ptr());
@@ -484,7 +506,9 @@ void PTY::_close() {
         kill(IPCSIGNAL_SIGHUP);
 #elif defined(_WIN32)
     if (hpc > 0) {
+        DIAG("ClosePseudoConsole enter");
         PTYWin::close(hpc);
+        DIAG("ClosePseudoConsole returned");
     }
     fd_out = -1;
     hpc = -1;
@@ -493,6 +517,7 @@ void PTY::_close() {
     fd = -1;
     pid = -1;
 
+    DIAG("_close done");
     set_process_internal(false);
 }
 
@@ -573,6 +598,7 @@ PackedStringArray PTY::_parse_env(const Dictionary& env) const {
 }
 
 void PTY::_on_exit(int exit_code, int exit_signal) {
+    DIAG("_on_exit %d", exit_code);
     call_deferred("emit_signal", "exited", exit_code, exit_signal);
 }
 
