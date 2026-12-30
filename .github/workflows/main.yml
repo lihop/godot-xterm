@@ -294,7 +294,7 @@ jobs:
   test:
     name: Test (${{ matrix.platform }}, ${{ matrix.arch }}, ${{ matrix.godot-version }}${{ matrix.suffix && format(', {0}', matrix.suffix) || '' }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -412,7 +412,7 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           checkName: "Build (${{ matrix.platform }}, ${{ matrix.arch }}, debug) #${{ github.run_number }}"
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          timeoutSeconds: 1800
+          timeoutSeconds: 3600
       - name: Check the build succeeded
         if: steps.wait-for-build.outputs.conclusion != 'success'
         run: |
@@ -430,6 +430,7 @@ jobs:
         run: chmod +x addons/godot_xterm/lib/spawn-helper
       - name: Test
         shell: bash
+        timeout-minutes: 15
         run: |
           set -e # Exit on first command failure.
           set -o pipefail # Prevent tee swallowing the exit code.
