@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed arguments containing spaces being split in two, and non-ASCII working directories and environment values failing, when forking on Windows.
 - Fixed freeing a PTY hanging forever when its child had written more than 1 MiB of output that had not yet been emitted.
 - Fixed freeing a PTY on Windows reading from and closing file descriptors that had already been closed, which could hang or close another file.
+- Fixed freeing a PTY on Windows 10, Windows Server 2022 and earlier Windows 11 versions sometimes hanging forever, because the console host never exited.
 
 [i4]: https://github.com/lihop/godot-xterm/issues/4
 [i140]: https://github.com/lihop/godot-xterm/issues/140

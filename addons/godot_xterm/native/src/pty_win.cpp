@@ -222,11 +222,30 @@ struct HPCON_INTERNAL {
     HANDLE hConHostProcess;
 };
 
+static DWORD WINAPI close_pseudo_console_thread(LPVOID hpc) {
+    ClosePseudoConsole(reinterpret_cast<HPCON>(hpc));
+    return 0;
+}
+
 void PTYWin::close(uint64_t hpc) {
     HANDLE conhost = reinterpret_cast<HPCON_INTERNAL*>(hpc)->hConHostProcess;
     DWORD conhost_pid = GetProcessId(conhost);
 
-    ClosePseudoConsole(reinterpret_cast<HPCON>(hpc));
+    // Before Windows 11 24H2, ClosePseudoConsole waits for the console host to
+    // exit, and the host sometimes never does. Give it a second, then end it.
+    HANDLE conhost_dup = NULL;
+    DuplicateHandle(GetCurrentProcess(), conhost, GetCurrentProcess(), &conhost_dup, PROCESS_TERMINATE | SYNCHRONIZE, FALSE, 0);
+    HANDLE closer = CreateThread(NULL, 0, close_pseudo_console_thread, reinterpret_cast<LPVOID>(hpc), 0, NULL);
+    if (closer == NULL) {
+        ClosePseudoConsole(reinterpret_cast<HPCON>(hpc));
+    } else {
+        if (WaitForSingleObject(closer, 1000) == WAIT_TIMEOUT && conhost_dup != NULL)
+            TerminateProcess(conhost_dup, 1);
+        WaitForSingleObject(closer, INFINITE);
+        CloseHandle(closer);
+    }
+    if (conhost_dup != NULL)
+        CloseHandle(conhost_dup);
 
     // Some Windows builds leave the console host's process handle open.
     if (conhost_pid != 0 && GetProcessId(conhost) == conhost_pid)
